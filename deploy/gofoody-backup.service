@@ -1,0 +1,8 @@
+[Unit]
+Description=GoFoody encrypted database backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/gofoody/bin/backup.sh

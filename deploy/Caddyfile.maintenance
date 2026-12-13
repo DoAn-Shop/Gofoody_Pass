@@ -1,0 +1,23 @@
+# Bảo trì: mọi nguồn nhận 503, không có ngoại lệ.
+# Kiểm tra riêng tư qua SSH tunnel: xem README.md mục "Kiểm tra riêng tư".
+{
+	cert_issuer acme
+	servers {
+		protocols h1 h2
+	}
+}
+
+gofoody.id.vn {
+	header Retry-After 3600
+	header Cache-Control no-store
+	header Content-Type "text/plain; charset=utf-8"
+	respond "GoFoody đang được chuẩn bị. Vui lòng quay lại sau." 503
+}
+
+www.gofoody.id.vn {
+	redir https://gofoody.id.vn{uri} permanent
+}
+
+http:// {
+	respond 421
+}

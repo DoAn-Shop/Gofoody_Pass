@@ -78,6 +78,8 @@ GoFoody/
 ├── .gitignore                      Loại trừ bí mật, cấu hình thật, thư viện và file build
 ├── .gitattributes
 ├── .vscode/settings.json           Bỏ qua mẫu template của thư viện khi phân tích Dart
+├── compose.yaml, .dockerignore     Chạy backend bằng Docker
+├── docker/                         Dockerfile, cấu hình Nginx/PHP, mẫu biến môi trường
 │
 ├── gofoody_backend/                Laravel: REST API /api/v1 và web quản trị /admin
 │   ├── app/
@@ -403,6 +405,75 @@ Khai báo máy chủ SMTP trong các biến `MAIL_*` của `.env` (`MAIL_MAILER=
 ## 10. Postman
 
 Mở Postman Desktop → **Import** → chọn `postman/GoFoody.postman_collection.json`. Trong tab **Variables** của collection, đặt `base_url` (ví dụ `http://127.0.0.1:8000/api/v1`) và nhập `demo_password` ở cột giá trị hiện tại (không lưu vào file). Chạy request đăng nhập để lấy token; các request sau tự dùng biến token. Chức năng của web quản trị dùng phiên đăng nhập web nên không có trong collection.
+
+## 11. Docker
+
+Phương án chạy backend thay cho ba lệnh `serve`, `queue:work`, `schedule:work` ở mục 1. Ứng dụng Flutter vẫn chạy trực tiếp trên máy ảo hoặc điện thoại.
+
+**Yêu cầu:** Docker Engine có Docker Compose v2 (trên Windows: Docker Desktop, backend WSL 2, Linux containers).
+
+| Service | Vai trò |
+|---|---|
+| `web` | Nginx: phục vụ file tĩnh, chuyển request tới PHP-FPM; mở cổng `127.0.0.1:8080` |
+| `app` | Laravel trên PHP-FPM 8.4 |
+| `queue` | `queue:work` |
+| `scheduler` | `schedule:work`, chỉ chạy một bản |
+| `db` | MariaDB 12.3 riêng của Docker, không mở cổng ra ngoài |
+
+`app`, `queue`, `scheduler` dùng chung một image và volume `storage`.
+
+### Cấu hình môi trường
+
+Chạy các lệnh từ thư mục gốc repository:
+
+```powershell
+Copy-Item docker/app.env.example docker/app.env
+docker compose --env-file docker/app.env build
+docker compose --env-file docker/app.env run --rm --no-deps --entrypoint php app artisan key:generate --show
+```
+
+Mở `docker/app.env`, dán khóa vừa in vào `APP_KEY`, đặt `DB_PASSWORD` và điền các dịch vụ cần dùng (ý nghĩa biến như mục 1). File này tách biệt với `gofoody_backend/.env`. Muốn dùng Firebase, đặt `FIREBASE_CREDENTIALS_FILE` trỏ tới file service account; file chỉ được gắn vào container khi chạy, không nằm trong image.
+
+`APP_KEY` tạo ở bước trên chỉ dành cho CSDL Docker mới. Khi chuyển dữ liệu từ một hệ thống đang chạy sang, phải dùng lại đúng `APP_KEY` của hệ thống đó, không tạo khóa mới.
+
+Với `MAIL_MAILER=log`, đặt thêm `LOG_LEVEL=debug` nếu cần đọc nội dung email (mã OTP, liên kết mời) trong `logs queue` hoặc `logs app`.
+
+### Khởi tạo CSDL (lần đầu, trên volume mới)
+
+```powershell
+docker compose --env-file docker/app.env run --rm app php artisan migrate --force
+```
+
+Tùy chọn nạp dữ liệu mẫu trên máy cục bộ:
+
+```powershell
+docker compose --env-file docker/app.env run --rm -e APP_ENV=local -e SEED_DEFAULT_PASSWORD=<mật-khẩu> app php artisan db:seed
+docker compose --env-file docker/app.env run --rm app php artisan orders:auto-complete-activate
+```
+
+### Chạy, dừng, xem log
+
+```powershell
+docker compose --env-file docker/app.env up -d        # khởi động; chạy lại sau khi sửa app.env
+docker compose --env-file docker/app.env ps           # trạng thái
+docker compose --env-file docker/app.env logs -f app queue scheduler web
+docker compose --env-file docker/app.env exec app tail -n 100 storage/logs/integrations.log
+docker compose --env-file docker/app.env down         # dừng, giữ dữ liệu
+```
+
+- API: `http://127.0.0.1:8080/api/v1`; web quản trị: `http://localhost:8080/admin/login`. Đổi cổng bằng `HTTP_PORT` và `APP_URL`.
+- Với ứng dụng Flutter, đặt `API_BASE_URL` theo cổng 8080 (máy ảo: `http://10.0.2.2:8080/api/v1`; điện thoại qua USB: `adb reverse tcp:8080 tcp:8080`).
+- Khi mã nguồn thay đổi, chạy `build` rồi `up -d`; nếu có migration mới, sao lưu CSDL rồi chạy lại `migrate --force`.
+
+### Dữ liệu và bí mật
+
+- CSDL nằm trong volume `gofoody-release_db-data`, file ứng dụng và log trong `gofoody-release_storage`. `down -v` hoặc xóa volume sẽ **mất toàn bộ dữ liệu**.
+- `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` chỉ có hiệu lực khi volume CSDL được tạo lần đầu.
+- Không commit `docker/app.env`.
+
+### Phạm vi
+
+Cấu hình này dành cho chạy cục bộ: chỉ HTTP, chỉ nghe trên `127.0.0.1`. Triển khai máy chủ thật còn cần tên miền, HTTPS, tường lửa, sao lưu CSDL định kỳ và cập nhật URL tại các nhà cung cấp (VNPay, Google, Firebase).
 
 ## Bảo mật và lưu ý vận hành
 

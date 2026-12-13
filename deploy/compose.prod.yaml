@@ -1,0 +1,26 @@
+# Production trên VPS: chỉ dùng image đã nạp; nhận đúng client IP và HTTPS sau Caddy.
+name: gofoody-prod
+services:
+  app:
+    build: !reset null
+    pull_policy: never
+  queue:
+    profiles: [cutover]
+    pull_policy: never
+  scheduler:
+    profiles: [cutover]
+    pull_policy: never
+  db:
+    pull_policy: never
+  web:
+    build: !reset null
+    pull_policy: never
+    volumes:
+      - ./f18d/realip.conf:/etc/nginx/conf.d/00-f18d-realip.conf:ro
+      - ./f18d/fastcgi_params:/etc/nginx/fastcgi_params:ro
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.19.0/24
+          gateway: 172.30.19.1

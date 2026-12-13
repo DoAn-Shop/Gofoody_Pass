@@ -1,0 +1,31 @@
+# Chặn tất cả, chỉ mở đúng những gì image cần.
+*
+!docker/nginx.conf
+!docker/php.ini
+!docker/entrypoint.sh
+!gofoody_backend/artisan
+!gofoody_backend/composer.json
+!gofoody_backend/composer.lock
+!gofoody_backend/app
+!gofoody_backend/bootstrap/app.php
+!gofoody_backend/bootstrap/providers.php
+!gofoody_backend/config
+!gofoody_backend/database
+!gofoody_backend/lang
+!gofoody_backend/public
+!gofoody_backend/resources
+!gofoody_backend/routes
+
+# Loại lại trong các thư mục đã mở.
+**/.env
+**/.env.*
+**/*.log
+**/*.sql
+**/*.sqlite
+**/*.key
+**/*.pem
+**/*service-account*.json
+**/*firebase-adminsdk*.json
+gofoody_backend/public/build
+gofoody_backend/public/hot
+gofoody_backend/public/storage
