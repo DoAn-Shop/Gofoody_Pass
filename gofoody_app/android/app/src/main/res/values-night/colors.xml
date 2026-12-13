@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màu splash native khi hệ điều hành ở chế độ tối (AppDarkColors.surface / AppDarkColors.accent). -->
+<resources>
+    <color name="splash_background">#121A16</color>
+    <color name="brand_mark">#6CC79A</color>
+</resources>

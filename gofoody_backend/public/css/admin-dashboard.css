@@ -1,0 +1,57 @@
+/* Dashboard quản trị (admin/dashboard.blade.php). Tách khỏi <style> trong Blade vì công cụ PHP của IDE hiểu nhầm @container là directive Blade. */
+.dash { display: grid; gap: 24px; }
+.dash > * { min-width: 0; } /* để bảng cuộn trong .table-wrap thay vì nới rộng cả lưới ở màn hẹp */
+/* Bo góc/cỡ H1 lấy từ layout (card 12, h1 22); chỉ giữ padding gọn hơn cho thẻ dashboard. */
+.dash .card { padding: 20px 24px; }
+.dash h2 { color: var(--text-strong); font-size: 16px; font-weight: 700; margin: 0; }
+.dash-head h1 { margin: 0 0 4px; }
+.dash-sub { margin: 0; font-size: 14px; color: var(--text-muted); }
+.dash-role { color: var(--text-strong); font-weight: 600; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 0 0 12px; }
+.sec-head p { margin: 0; font-size: 14px; color: var(--text-muted); }
+/* Theo bề rộng vùng nội dung (container query): 4 cột khi đủ rộng, 2×2, rồi 1 cột. */
+.kpis-wrap, .tasks-card { container-type: inline-size; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@container (min-width: 860px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 359px) { .kpis { grid-template-columns: minmax(0, 1fr); } }
+.kpi { position: relative; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; text-decoration: none; color: var(--text); min-width: 0; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+a.kpi { padding-right: 40px; }
+a.kpi:hover { border-color: var(--border-control); background: var(--surface-subtle); }
+/* Ô có việc đang chờ: vạch nhấn trái, không đổi số liệu. */
+a.kpi[data-attention] { box-shadow: inset 4px 0 0 var(--accent); }
+.kpi-label { color: var(--text-muted); font-size: 14px; font-weight: 600; }
+.kpi strong { font-size: 28px; line-height: 1.15; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi-sub { color: var(--text-muted); font-size: 13px; }
+/* Chevron luôn hiện để phân biệt ô bấm được với ô chỉ hiển thị; hover chuyển màu nhấn. */
+.kpi-go { position: absolute; top: 20px; right: 16px; width: 16px; height: 16px; color: var(--text-muted); transform: rotate(-90deg); transition: color 150ms ease-out; }
+a.kpi:hover .kpi-go, a.kpi:focus-visible .kpi-go { color: var(--accent); }
+/* KPI 7d: một dải chia cột thay vì ba thẻ rời. */
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.strip .kpi { border: 0; border-radius: 0; box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border); } /* đường chia trái/trên; cạnh ngoài bị overflow cắt */
+/* Danh sách có đường chia thay cho ô viền lồng trong thẻ; 2 cột khi thẻ đủ rộng. */
+.tasks { list-style: none; margin: 0; padding: 0; display: grid; column-gap: 32px; }
+@container (min-width: 640px) { .tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tasks li { border-top: 1px solid var(--border); min-width: 0; }
+.tasks a { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; margin: 0 -8px; padding: 10px 8px; border-radius: 8px; color: var(--text); font-weight: 600; text-decoration: none; transition: background-color 150ms ease-out; }
+.tasks a:hover { background: var(--surface-subtle); }
+.tasks .pill { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+/* align-items: start để thẻ Top 5 không kéo cao theo bảng trạng thái (không cắt dòng trạng thái nào). */
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.grid-2 > .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
+.dash .card .table-wrap { border: 0; border-radius: 0; } /* tránh viền đôi: bảng nằm sẵn trong thẻ */
+.bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; height: 220px; border-bottom: 1px solid var(--border); }
+.bars li { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; text-align: center; }
+.bars .val { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bars .bar { width: 100%; max-width: 44px; background: var(--chart-bar); opacity: .55; border-radius: 4px 4px 0 0; min-height: 2px; }
+.bars li[data-today] .bar { opacity: 1; }
+.bars li[data-today] .val { color: var(--text-strong); font-weight: 700; }
+.bars .day { position: absolute; top: 100%; margin-top: 8px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.bars li[data-today] .day { color: var(--text-strong); font-weight: 700; }
+.chart { padding-bottom: 28px; }
+/* Cả 7 ngày bằng 0 → trục thấp, ẩn nhãn "0" lặp lại; số liệu vẫn có trong chữ cho trình đọc màn hình. */
+.bars.is-empty { height: 40px; }
+.bars.is-empty .val { display: none; }
+.chart-empty { margin: 0 0 12px; font-size: 14px; color: var(--text-muted); }
+.dash .table-wrap th { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .kpi, .kpi-go, .tasks a { transition: none; } }
+@media (max-width: 600px) { .dash .card { padding: 16px; } }

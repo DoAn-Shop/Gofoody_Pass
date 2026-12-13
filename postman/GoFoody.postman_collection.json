@@ -1,0 +1,3504 @@
+{
+  "info": {
+    "name": "GoFoody API v1",
+    "description": "Request mẫu cho API GoFoody /api/v1. Biến base_url: http://127.0.0.1:8000/api/v1 (php artisan serve) hoặc http://10.0.2.2:8000/api/v1 (emulator).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/api/v1" },
+    { "key": "login", "value": "customer01@gofoody.test" },
+    { "key": "demo_password", "value": "", "description": "Tự điền mật khẩu demo (SEED_DEFAULT_PASSWORD) trong Postman, không commit giá trị thật" },
+    { "key": "token", "value": "", "description": "Token của lần đăng nhập gần nhất (mọi vai trò)" },
+    { "key": "customer_token", "value": "", "description": "Tự gán khi đăng nhập role customer ('POST auth/login' hoặc 'B4-B Login Customer02')" },
+    { "key": "b4b_order_code", "value": "", "description": "Tự điền mã GF… của đơn COD test mới (xem trên app) để tìm id, không đoán id" },
+    { "key": "reset_email", "value": "", "description": "Email tài khoản customer/shipper để thử quên mật khẩu" },
+    { "key": "reset_code", "value": "", "description": "Mã 6 số nhận qua email (MAIL_MAILER=log thì xem storage/logs/laravel-<ngày>.log)" },
+    { "key": "new_password", "value": "", "description": "Mật khẩu mới ≥ 8 ký tự, có chữ và số" },
+    { "key": "category_id", "value": "", "description": "Tự gán khi chạy 'GET categories'" },
+    { "key": "product_id", "value": "", "description": "Tự gán khi chạy 'GET products (mặc định)'" },
+    { "key": "cart_item_id", "value": "", "description": "Tự gán khi chạy 'POST cart/items'" },
+    { "key": "address_id", "value": "", "description": "Tự gán khi chạy 'POST addresses'" },
+    { "key": "preview_total", "value": "", "description": "Tự gán khi chạy 'POST orders/preview', dùng làm expected_total" },
+    { "key": "idempotency_key", "value": "", "description": "Tự sinh từ {{$randomUUID}} khi chạy 'POST orders (COD)'" },
+    { "key": "order_code", "value": "", "description": "Tự gán khi chạy 'POST orders (COD)'" },
+    { "key": "order_id", "value": "", "description": "Tự gán khi chạy 'POST orders (COD)' hoặc 'GET orders' (đơn chờ xác nhận mới nhất)" },
+    { "key": "payment_url", "value": "", "description": "Tự gán khi chạy 'POST payments/vnpay/create'; mở bằng trình duyệt" },
+    { "key": "web_url", "value": "http://127.0.0.1:8000", "description": "Gốc web quản trị (không có /api/v1)" },
+    { "key": "staff_login", "value": "staff01@gofoody.test", "description": "Tài khoản staff để phân công" },
+    { "key": "shipper_login", "value": "shipper01@gofoody.test", "description": "Đổi sang shipper02@gofoody.test để thử đổi shipper" },
+    { "key": "shipper_token", "value": "", "description": "Tự gán khi chạy 'POST auth/login (shipper)'" },
+    { "key": "shipper_id", "value": "", "description": "Tự gán khi chạy 'POST auth/login (shipper)'" },
+    { "key": "csrf_token", "value": "", "description": "Tự gán khi chạy 'WEB GET admin/login (lấy CSRF)'" },
+    { "key": "delivery_otp", "value": "", "description": "Tự gán khi chạy 'GET orders/{id}/delivery-otp (khách)'" }
+  ],
+  "item": [
+    {
+      "name": "Settings",
+      "item": [
+        {
+          "name": "GET settings/public",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": "{{base_url}}/settings/public"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + envelope đủ 5 khóa', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys('success', 'message', 'data', 'errors', 'meta');",
+                  "  pm.expect(body.data.shipping_base_fee).to.be.a('number');",
+                  "  pm.expect(pm.response.headers.get('X-Request-Id')).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST auth/register",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Nguyễn Văn A\",\n  \"email\": \"a{{$timestamp}}@student.tdmu.edu.vn\",\n  \"phone\": \"{{reg_phone}}\",\n  \"password\": \"MatKhau123\",\n  \"password_confirmation\": \"MatKhau123\",\n  \"customer_type\": \"student\",\n  \"device_name\": \"Postman\"\n}" },
+            "url": "{{base_url}}/auth/register"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// SĐT 10 số ngẫu nhiên để chạy lại nhiều lần không bị trùng",
+                  "pm.collectionVariables.set('reg_phone', '09' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + token + role customer', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(body.data.token).to.be.a('string');",
+                  "  pm.expect(body.data.user.role).to.eql('customer');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"{{login}}\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman\"\n}" },
+            "url": "{{base_url}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + lưu token', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.data.user).to.have.all.keys('id', 'name', 'email', 'phone', 'role', 'customer_type', 'avatar_url', 'locale');",
+                  "  pm.collectionVariables.set('token', body.data.token);",
+                  "  // Lưu thêm theo vai trò: request cần danh tính cụ thể không dùng nhầm token chung",
+                  "  if (body.data.user.role === 'customer') pm.collectionVariables.set('customer_token', body.data.token);",
+                  "  if (body.data.user.role === 'shipper') {",
+                  "    pm.collectionVariables.set('shipper_token', body.data.token);",
+                  "    pm.collectionVariables.set('shipper_id', body.data.user.id);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/login (sai mật khẩu → 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"0902000002\",\n  \"password\": \"sai-mat-khau-1\",\n  \"device_name\": \"Postman\"\n}" },
+            "url": "{{base_url}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 INVALID_CREDENTIALS', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().code).to.eql('INVALID_CREDENTIALS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/login (admin → 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"admin@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman\"\n}" },
+            "url": "{{base_url}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 INVALID_CREDENTIALS', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().code).to.eql('INVALID_CREDENTIALS');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + user', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.email).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, gọi lại GET me sẽ ra 401', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{reset_email}}\"\n}" },
+            "url": "{{base_url}}/auth/forgot-password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 cùng một câu dù email có tồn tại hay không', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{reset_email}}\",\n  \"code\": \"{{reset_code}}\",\n  \"password\": \"{{new_password}}\",\n  \"password_confirmation\": \"{{new_password}}\"\n}" },
+            "url": "{{base_url}}/auth/reset-password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, mọi token cũ bị thu hồi', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST auth/reset-password (sai mã → 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{reset_email}}\",\n  \"code\": \"000000\",\n  \"password\": \"MatKhauMoi1\",\n  \"password_confirmation\": \"MatKhauMoi1\"\n}" },
+            "url": "{{base_url}}/auth/reset-password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 OTP_INVALID (hoặc 410 OTP_EXPIRED nếu không còn mã)', () => {",
+                  "  pm.expect([422, 410]).to.include(pm.response.code);",
+                  "  pm.expect(['OTP_INVALID', 'OTP_EXPIRED']).to.include(pm.response.json().code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT me (chỉ customer)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Khách Hàng Một\",\n  \"customer_type\": \"student\",\n  \"locale\": \"vi\"\n}" },
+            "url": "{{base_url}}/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + user đã cập nhật', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.locale).to.eql('vi');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT me/password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"current_password\": \"{{demo_password}}\",\n  \"password\": \"{{new_password}}\",\n  \"password_confirmation\": \"{{new_password}}\"\n}" },
+            "url": "{{base_url}}/me/password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, token hiện tại vẫn dùng được, token máy khác bị thu hồi', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT me/password (sai mật khẩu cũ → 422)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"current_password\": \"sai-mat-khau-1\",\n  \"password\": \"MatKhauMoi1\",\n  \"password_confirmation\": \"MatKhauMoi1\"\n}" },
+            "url": "{{base_url}}/me/password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 lỗi ở current_password', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().errors).to.have.property('current_password');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST me/avatar (chọn file ảnh ≤ 2MB)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "avatar", "type": "file", "src": [], "description": "Bấm Select Files, chọn ảnh jpg/png/webp ≤ 2MB" }
+              ]
+            },
+            "url": "{{base_url}}/me/avatar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 trả avatar_url Cloudinary', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data).to.have.all.keys('avatar_url');",
+                  "  pm.expect(data.avatar_url).to.match(/^https:\\/\\/res\\.cloudinary\\.com\\//);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST me/avatar (không đính file → 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "formdata", "formdata": [] },
+            "url": "{{base_url}}/me/avatar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 lỗi ở avatar', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(pm.response.json().errors).to.have.property('avatar');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "GET categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": "{{base_url}}/categories"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + danh sách danh mục', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(data[0]).to.include.keys('id', 'name', 'product_count');",
+                  "  pm.collectionVariables.set('category_id', data[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products (mặc định)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": "{{base_url}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + ProductCard + meta phân trang', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data[0]).to.include.keys('id', 'name', 'price', 'current_price', 'is_on_sale', 'image_url', 'stock', 'in_stock', 'is_favorite', 'is_available');",
+                  "  pm.expect(body.data[0].is_favorite).to.eql(false);",
+                  "  pm.expect(body.meta.total).to.be.a('number');",
+                  "  pm.collectionVariables.set('product_id', body.data[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products (lọc + sắp xếp)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/products?q=trung&category_id={{category_id}}&min_price=10000&max_price=200000&sort=price_asc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                { "key": "q", "value": "trung" },
+                { "key": "category_id", "value": "{{category_id}}" },
+                { "key": "min_price", "value": "10000" },
+                { "key": "max_price", "value": "200000" },
+                { "key": "sort", "value": "price_asc" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + giá trong khoảng lọc, tăng dần', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const prices = pm.response.json().data.map(p => p.current_price);",
+                  "  prices.forEach(p => pm.expect(p).to.be.within(10000, 200000));",
+                  "  pm.expect(prices).to.eql([...prices].sort((a, b) => a - b));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products?q=trung (không sort → relevance)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/products?q=trung",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                { "key": "q", "value": "trung" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + tên bắt đầu bằng \"trung\" → tên chứa → chỉ khớp tag', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const plain = s => s.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();",
+                  "  const tier = n => plain(n).startsWith('trung') ? 0 : plain(n).includes('trung') ? 1 : 2;",
+                  "  const tiers = pm.response.json().data.map(p => tier(p.name));",
+                  "  pm.expect(tiers).to.eql([...tiers].sort((a, b) => a - b));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products (on_sale=true)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/products?on_sale=true",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                { "key": "on_sale", "value": "true" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + chỉ SP đang giảm giá', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.response.json().data.forEach(p => pm.expect(p.is_on_sale).to.eql(true));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products (sort sai → 422)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/products?sort=abc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                { "key": "sort", "value": "abc" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": "{{base_url}}/products/{{product_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + chi tiết + SP liên quan', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.images).to.be.an('array');",
+                  "  pm.expect(data.related).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products/{id} (Accept-Language: en)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "en" }
+            ],
+            "url": "{{base_url}}/products/{{product_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + tên theo en (thiếu name_en thì dùng tiếng Việt)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.name).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET products/999999 (→ 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": "{{base_url}}/products/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST favorites/{id}",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/favorites/{{product_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 lần đầu, 200 nếu đã thích', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "  pm.expect(pm.response.json().data.is_favorite).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET favorites",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/favorites"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + có SP vừa thích', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ids = pm.response.json().data.map(p => p.id);",
+                  "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('product_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET home (khách)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "url": "{{base_url}}/home"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đủ khối, không có for_you', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  ['banners', 'categories', 'on_sale', 'best_sellers', 'new_arrivals'].forEach(k => pm.expect(d[k]).to.be.an('array'));",
+                  "  pm.expect(d).to.not.have.property('for_you');",
+                  "  ['on_sale', 'best_sellers', 'new_arrivals'].forEach(k => pm.expect(d[k].length).to.be.at.most(10));",
+                  "  d.new_arrivals.forEach(p => pm.expect(p.is_favorite).to.eql(false));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET home (token khách)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/home"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + SP đã thích có is_favorite = true', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d).to.not.have.property('for_you');",
+                  "  const id = Number(pm.collectionVariables.get('product_id'));",
+                  "  const found = [...d.on_sale, ...d.best_sellers, ...d.new_arrivals].filter(p => p.id === id);",
+                  "  pm.expect(found.length).to.be.above(0, 'SP đã thích không nằm trong 3 khối – đổi product_id');",
+                  "  found.forEach(p => pm.expect(p.is_favorite).to.eql(true));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET home (Accept-Language: en)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "en" }
+            ],
+            "url": "{{base_url}}/home"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + banner có title, target hợp lệ', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.response.json().data.banners.forEach(b => {",
+                  "    pm.expect(b.title).to.be.a('string');",
+                  "    pm.expect(['category', 'product', 'on_sale', 'none']).to.include(b.target.type);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE favorites/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/favorites/{{product_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + is_favorite=false', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.is_favorite).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "description": "Giỏ hàng, chỉ customer: chạy 'POST auth/login' và 'GET products (mặc định)' trước. Mọi thao tác trả lại cả giỏ.",
+      "item": [
+        {
+          "name": "POST cart/items",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"product_id\": {{product_id}},\n  \"quantity\": 1\n}" },
+            "url": "{{base_url}}/cart/items"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + có dòng của SP vừa thêm', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  // Lấy product_id từ body đã gửi (đã thay biến) – không phụ thuộc biến nằm ở collection hay environment",
+                  "  const sentId = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).product_id;",
+                  "  const line = pm.response.json().data.items.find(i => i.product.id === Number(sentId));",
+                  "  pm.expect(line).to.be.an('object');",
+                  "  pm.collectionVariables.set('cart_item_id', line.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Đã thêm vào giỏ",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/cart/items" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã thêm vào giỏ\",\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": 1,\n        \"product\": { \"id\": 12, \"sku\": \"RAU012\", \"name\": \"Rau muống\", \"unit\": \"Bó\", \"price\": 20000, \"sale_price\": 15000, \"current_price\": 15000, \"is_on_sale\": true, \"image_url\": null, \"stock\": 30, \"in_stock\": true, \"avg_rating\": 0, \"is_favorite\": false, \"is_available\": true },\n        \"quantity\": 1,\n        \"line_total\": 15000,\n        \"is_available\": true,\n        \"max_quantity\": 30,\n        \"warning\": null\n      }\n    ],\n    \"subtotal\": 15000,\n    \"item_count\": 1,\n    \"has_issue\": false\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "409 OUT_OF_STOCK",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/cart/items" },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Một số sản phẩm không đủ hàng\",\n  \"code\": \"OUT_OF_STOCK\",\n  \"data\": null,\n  \"errors\": { \"items\": [ { \"product_id\": 12, \"name\": \"Rau muống\", \"requested\": 40, \"available\": 30 } ] },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET cart",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đủ trường tổng', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.items).to.be.an('array');",
+                  "  ['subtotal', 'item_count'].forEach(k => pm.expect(d[k]).to.be.a('number'));",
+                  "  pm.expect(d.has_issue).to.be.a('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Giỏ có dòng cần chú ý",
+              "originalRequest": { "method": "GET", "header": [], "url": "{{base_url}}/cart" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [\n      { \"id\": 1, \"product\": { \"id\": 12, \"name\": \"Rau muống\", \"current_price\": 15000, \"stock\": 2, \"is_available\": true }, \"quantity\": 3, \"line_total\": 45000, \"is_available\": true, \"max_quantity\": 2, \"warning\": \"Chỉ còn 2 sản phẩm\" },\n      { \"id\": 2, \"product\": { \"id\": 20, \"name\": \"Cà rốt\", \"current_price\": 18000, \"stock\": 0, \"is_available\": false }, \"quantity\": 1, \"line_total\": 0, \"is_available\": false, \"max_quantity\": 0, \"warning\": \"Sản phẩm đã ngừng bán\" }\n    ],\n    \"subtotal\": 45000,\n    \"item_count\": 4,\n    \"has_issue\": true\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "PUT cart/items/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 2\n}" },
+            "url": "{{base_url}}/cart/items/{{cart_item_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + số lượng đặt tuyệt đối = 2', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const line = pm.response.json().data.items.find(i => i.id === Number(pm.collectionVariables.get('cart_item_id')));",
+                  "  pm.expect(line.quantity).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 PRODUCT_UNAVAILABLE",
+              "originalRequest": { "method": "PUT", "header": [], "url": "{{base_url}}/cart/items/{{cart_item_id}}" },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Sản phẩm đã ngừng bán.\",\n  \"code\": \"PRODUCT_UNAVAILABLE\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST cart/items/bulk",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    { \"product_id\": {{product_id}}, \"quantity\": 1 },\n    { \"product_id\": 999999, \"quantity\": 1 }\n  ]\n}" },
+            "url": "{{base_url}}/cart/items/bulk"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + SP 999999 bị bỏ qua (unavailable)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.added).to.be.an('array');",
+                  "  pm.expect(d.skipped).to.deep.include({ product_id: 999999, reason: 'unavailable' });",
+                  "  pm.expect(d.cart.items).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Thêm được một phần",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/cart/items/bulk" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã thêm các sản phẩm vào giỏ\",\n  \"data\": {\n    \"added\": [ { \"product_id\": 12, \"quantity\": 1 } ],\n    \"skipped\": [\n      { \"product_id\": 999999, \"reason\": \"unavailable\" },\n      { \"product_id\": 15, \"reason\": \"line_limit\" },\n      { \"product_id\": 18, \"reason\": \"out_of_stock\", \"available\": 2 }\n    ],\n    \"cart\": { \"items\": [], \"subtotal\": 45000, \"item_count\": 3, \"has_issue\": false }\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST cart/items (quantity 100 → 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"product_id\": {{product_id}},\n  \"quantity\": 100\n}" },
+            "url": "{{base_url}}/cart/items"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 + lỗi ở quantity', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().errors).to.have.property('quantity');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 VALIDATION_ERROR",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/cart/items" },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Dữ liệu không hợp lệ\",\n  \"code\": \"VALIDATION_ERROR\",\n  \"data\": null,\n  \"errors\": { \"quantity\": [\"Số lượng không được lớn hơn 99.\"] },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE cart/items/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/cart/items/{{cart_item_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + dòng đã bị xóa', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ids = pm.response.json().data.items.map(i => i.id);",
+                  "  pm.expect(ids).to.not.include(Number(pm.collectionVariables.get('cart_item_id')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Đã xóa khỏi giỏ",
+              "originalRequest": { "method": "DELETE", "header": [], "url": "{{base_url}}/cart/items/{{cart_item_id}}" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã xóa khỏi giỏ\",\n  \"data\": { \"items\": [], \"subtotal\": 0, \"item_count\": 0, \"has_issue\": false },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Addresses",
+      "description": "Chỉ customer. Tối đa 10 địa chỉ; địa chỉ đầu tiên luôn mặc định; địa chỉ người khác → 404; POST/PUT luôn kiểm bán kính. Cửa hàng ở (10.9805, 106.6745): lat 11.0005 → 2,9 km; lat 11.0505 → 10,1 km (ngoài vùng).",
+      "item": [
+        {
+          "name": "GET addresses",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/addresses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + mảng, địa chỉ mặc định đứng đầu', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  if (data.length) pm.expect(data[0].is_default).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Danh sách địa chỉ",
+              "originalRequest": { "method": "GET", "header": [], "url": "{{base_url}}/addresses" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": [\n    { \"id\": 5, \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address_line\": \"12 Lê Lợi\", \"ward\": \"Phường Phú Cường\", \"district\": null, \"city\": \"TP. Hồ Chí Minh\", \"formatted_address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"lat\": 11.0005, \"lng\": 106.6745, \"note\": null, \"is_default\": true, \"distance_km\": 2.9, \"shipping_fee_estimate\": 17600, \"in_range\": true }\n  ],\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST addresses",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiver_name\": \"Nguyễn Văn A\",\n  \"receiver_phone\": \"0901234567\",\n  \"address_line\": \"12 Lê Lợi\",\n  \"ward\": \"Phường Phú Cường\",\n  \"district\": null,\n  \"city\": \"TP. Hồ Chí Minh\",\n  \"formatted_address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\",\n  \"lat\": 11.0005,\n  \"lng\": 106.6745,\n  \"note\": \"Gọi trước khi giao\",\n  \"is_default\": false\n}"
+            },
+            "url": "{{base_url}}/addresses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + có phí ước tính, gán address_id', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.in_range).to.eql(true);",
+                  "  pm.expect(data.shipping_fee_estimate).to.be.a('number');",
+                  "  pm.collectionVariables.set('address_id', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Đã thêm địa chỉ (địa chỉ đầu tiên luôn mặc định)",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/addresses" },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã thêm địa chỉ\",\n  \"data\": { \"id\": 5, \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address_line\": \"12 Lê Lợi\", \"ward\": \"Phường Phú Cường\", \"district\": null, \"city\": \"TP. Hồ Chí Minh\", \"formatted_address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"lat\": 11.0005, \"lng\": 106.6745, \"note\": \"Gọi trước khi giao\", \"is_default\": true, \"distance_km\": 2.9, \"shipping_fee_estimate\": 17600, \"in_range\": true },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "422 Quá 10 địa chỉ",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/addresses" },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Dữ liệu không hợp lệ\",\n  \"code\": \"VALIDATION_ERROR\",\n  \"data\": null,\n  \"errors\": { \"address\": [\"Mỗi tài khoản chỉ lưu tối đa 10 địa chỉ.\"] },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "PUT addresses/{id}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiver_name\": \"Trần Thị B\",\n  \"receiver_phone\": \"0912345678\",\n  \"address_line\": \"12 Lê Lợi\",\n  \"ward\": \"Phường Phú Cường\",\n  \"district\": null,\n  \"city\": \"TP. Hồ Chí Minh\",\n  \"formatted_address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\",\n  \"lat\": 11.0005,\n  \"lng\": 106.6745,\n  \"note\": null,\n  \"is_default\": true\n}"
+            },
+            "url": "{{base_url}}/addresses/{{address_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đã đổi người nhận', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.receiver_name).to.eql('Trần Thị B');",
+                  "  pm.expect(data.is_default).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Đã cập nhật địa chỉ",
+              "originalRequest": { "method": "PUT", "header": [], "url": "{{base_url}}/addresses/{{address_id}}" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã cập nhật địa chỉ\",\n  \"data\": { \"id\": 5, \"receiver_name\": \"Trần Thị B\", \"receiver_phone\": \"0912345678\", \"address_line\": \"12 Lê Lợi\", \"ward\": \"Phường Phú Cường\", \"district\": null, \"city\": \"TP. Hồ Chí Minh\", \"formatted_address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"lat\": 11.0005, \"lng\": 106.6745, \"note\": null, \"is_default\": true, \"distance_km\": 2.9, \"shipping_fee_estimate\": 17600, \"in_range\": true },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "404 Địa chỉ của người khác / không tồn tại",
+              "originalRequest": { "method": "PUT", "header": [], "url": "{{base_url}}/addresses/999999" },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Không tìm thấy dữ liệu yêu cầu.\",\n  \"code\": \"NOT_FOUND\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE addresses/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/addresses/{{address_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + data null', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Đã xóa địa chỉ (xóa mềm; nếu là mặc định thì địa chỉ sửa gần nhất lên thay)",
+              "originalRequest": { "method": "DELETE", "header": [], "url": "{{base_url}}/addresses/{{address_id}}" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã xóa địa chỉ\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST addresses (ngoài vùng → 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiver_name\": \"Nguyễn Văn A\",\n  \"receiver_phone\": \"0901234567\",\n  \"address_line\": \"Xa cửa hàng\",\n  \"formatted_address\": \"Xa cửa hàng, TP. Hồ Chí Minh\",\n  \"lat\": 11.0505,\n  \"lng\": 106.6745\n}"
+            },
+            "url": "{{base_url}}/addresses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 OUT_OF_DELIVERY_RANGE', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('OUT_OF_DELIVERY_RANGE');",
+                  "  pm.expect(body.errors).to.have.property('distance_km');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 OUT_OF_DELIVERY_RANGE",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/addresses" },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Địa chỉ nằm ngoài phạm vi giao hàng của cửa hàng.\",\n  \"code\": \"OUT_OF_DELIVERY_RANGE\",\n  \"data\": null,\n  \"errors\": { \"distance_km\": 10.1, \"max_radius_km\": 10 },\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shipping",
+      "description": "POST shipping/quote, chỉ customer. Ngoài vùng vẫn 200: in_range=false, shipping_fee=null. Không gửi subtotal thì không áp miễn phí giao hàng.",
+      "item": [
+        {
+          "name": "POST shipping/quote (trong vùng)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"lat\": 11.0005,\n  \"lng\": 106.6745,\n  \"subtotal\": 150000\n}" },
+            "url": "{{base_url}}/shipping/quote"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + 2,9 km → 17.600đ', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.in_range).to.eql(true);",
+                  "  pm.expect(data.distance_km).to.eql(2.9);",
+                  "  pm.expect(data.shipping_fee).to.eql(17600);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Trong vùng",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/shipping/quote" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": { \"distance_km\": 2.9, \"shipping_fee\": 17600, \"in_range\": true, \"max_radius_km\": 10, \"free_ship_threshold\": 200000 },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST shipping/quote (đủ ngưỡng free ship)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"lat\": 11.0005,\n  \"lng\": 106.6745,\n  \"subtotal\": 200000\n}" },
+            "url": "{{base_url}}/shipping/quote"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + phí 0đ', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.shipping_fee).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Miễn phí giao hàng",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/shipping/quote" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": { \"distance_km\": 2.9, \"shipping_fee\": 0, \"in_range\": true, \"max_radius_km\": 10, \"free_ship_threshold\": 200000 },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST shipping/quote (ngoài vùng)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"lat\": 11.0505,\n  \"lng\": 106.6745\n}" },
+            "url": "{{base_url}}/shipping/quote"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + in_range=false, phí null', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.in_range).to.eql(false);",
+                  "  pm.expect(data.shipping_fee).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Ngoài vùng",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/shipping/quote" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": { \"distance_km\": 10.1, \"shipping_fee\": null, \"in_range\": false, \"max_radius_km\": 10, \"free_ship_threshold\": 200000 },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders (7a)",
+      "description": "Đặt đơn COD. Chạy theo thứ tự sau khi đã có giỏ (POST cart/items) và địa chỉ (POST addresses): preview → place → replay → expected_total sai. POST /orders giới hạn 10 lần/phút/user. Chỉ nhận payment_method=cod; coupon_code chưa hỗ trợ.",
+      "item": [
+        {
+          "name": "POST orders/preview",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"cod\"\n}" },
+            "url": "{{base_url}}/orders/preview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đặt được, gán preview_total', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.can_place_order).to.eql(true);",
+                  "  pm.expect(data.total).to.eql(data.subtotal + data.shipping_fee - data.discount_amount);",
+                  "  pm.collectionVariables.set('preview_total', data.total);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Bảng tiền đặt được",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders/preview" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"unit_price\": 9000, \"quantity\": 2, \"line_total\": 18000, \"available\": 25 }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"distance_km\": 2.9, \"max_radius_km\": 10, \"in_range\": true,\n    \"discount_amount\": 0, \"coupon\": null, \"total\": 35600, \"can_place_order\": true, \"issues\": []\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "200 Có vấn đề (vượt tồn + coupon chưa hỗ trợ)",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders/preview" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"unit_price\": 9000, \"quantity\": 5, \"line_total\": 45000, \"available\": 3 }],\n    \"subtotal\": 45000, \"shipping_fee\": 17600, \"distance_km\": 2.9, \"max_radius_km\": 10, \"in_range\": true,\n    \"discount_amount\": 0, \"coupon\": { \"code\": \"SINHVIEN10\", \"valid\": false, \"message\": \"Mã giảm giá chưa được hỗ trợ.\" }, \"total\": 62600, \"can_place_order\": false,\n    \"issues\": [\n      { \"code\": \"OUT_OF_STOCK\", \"product_id\": 12, \"message\": \"Rau muống chỉ còn 3 sản phẩm.\" },\n      { \"code\": \"COUPON_INVALID\", \"product_id\": null, \"message\": \"Mã giảm giá chưa được hỗ trợ.\" }\n    ]\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST orders/preview (mã món + mã phí giao)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"cod\",\n  \"coupon_code\": \"GIAM10\",\n  \"shipping_coupon_code\": \"SHIPFREE\"\n}"
+            },
+            "url": "{{base_url}}/orders/preview",
+            "description": "Tối đa 1 mã món (coupon_code) + 1 mã phí giao (shipping_coupon_code). Thay GIAM10/SHIPFREE bằng mã có thật trong CSDL. discount_amount = subtotal_discount_amount + shipping_discount_amount."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + hai khoản giảm cộng đúng', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.discount_amount).to.eql(d.subtotal_discount_amount + d.shipping_discount_amount);",
+                  "  pm.expect(d.total).to.eql(d.subtotal + d.shipping_fee - d.discount_amount);",
+                  "  pm.expect(d).to.have.property('shipping_coupon');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST orders (COD)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"cod\",\n  \"note\": \"Ít cay\",\n  \"expected_total\": {{preview_total}},\n  \"idempotency_key\": \"{{idempotency_key}}\"\n}" },
+            "url": "{{base_url}}/orders"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Mỗi lần đặt mới sinh một key; request replay bên dưới dùng lại key này.",
+                  "pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$randomUUID}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + mã GF, gán order_code + order_id', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.code).to.match(/^GF\\d{10,}$/);",
+                  "  pm.expect(data.status).to.eql('pending_confirmation');",
+                  "  pm.expect(data.next_action).to.eql('view_order');",
+                  "  pm.collectionVariables.set('order_code', data.code);",
+                  "  pm.collectionVariables.set('order_id', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Đặt hàng thành công",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders" },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đặt hàng thành công\",\n  \"data\": { \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\", \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\", \"total\": 35600, \"reserved_until\": null, \"next_action\": \"view_order\" },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "409 OUT_OF_STOCK",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders" },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Một số sản phẩm không đủ hàng\",\n  \"code\": \"OUT_OF_STOCK\",\n  \"data\": null,\n  \"errors\": { \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"requested\": 5, \"available\": 3 }] },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST orders (gửi lại cùng key → 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"cod\",\n  \"note\": \"Ít cay\",\n  \"expected_total\": {{preview_total}},\n  \"idempotency_key\": \"{{idempotency_key}}\"\n}" },
+            "url": "{{base_url}}/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + cùng mã đơn, không tạo đơn mới', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.code).to.eql(pm.collectionVariables.get('order_code'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Trả lại đơn cũ",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders" },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đặt hàng thành công\",\n  \"data\": { \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\", \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\", \"total\": 35600, \"reserved_until\": null, \"next_action\": \"view_order\" },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST orders (expected_total sai → 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"cod\",\n  \"expected_total\": 1,\n  \"idempotency_key\": \"{{$randomUUID}}\"\n}" },
+            "url": "{{base_url}}/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Cần còn hàng trong giỏ (thêm lại bằng POST cart/items), nếu không sẽ nhận 422 errors.cart.",
+                  "pm.test('409 PRICE_CHANGED', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('PRICE_CHANGED');",
+                  "  pm.expect(body.errors.expected_total).to.eql(1);",
+                  "  pm.expect(body.errors.total).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 PRICE_CHANGED",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders" },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Tổng tiền đã thay đổi so với lúc xem trước, vui lòng kiểm tra lại đơn.\",\n  \"code\": \"PRICE_CHANGED\",\n  \"data\": null,\n  \"errors\": { \"expected_total\": 1, \"total\": 35600 },\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders (7b)",
+      "description": "Lịch sử, chi tiết, hủy đơn COD. Chạy sau \"POST orders (COD)\" hoặc khi đã có đơn chờ xác nhận: request đầu tự gán order_id.",
+      "item": [
+        {
+          "name": "GET orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + phân trang, gán order_id = đơn pending_confirmation mới nhất', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.meta).to.have.property('per_page', 10);",
+                  "  const pending = body.data.find(o => o.status === 'pending_confirmation'); // data sắp xếp mới nhất trước",
+                  "  if (pending) pm.collectionVariables.set('order_id', pending.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Danh sách đơn",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/orders"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": null,\n  \"data\": [\n    { \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\", \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\", \"total\": 35600, \"item_count\": 1, \"first_item_image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"created_at\": \"2026-10-16T09:30:00+07:00\" }\n  ],\n  \"errors\": null,\n  \"meta\": { \"current_page\": 1, \"per_page\": 10, \"total\": 1, \"last_page\": 1 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET orders?status=cancelled",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders?status=cancelled&per_page=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, chỉ đơn đã hủy / thanh toán thất bại', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.response.json().data.forEach(o => pm.expect(['cancelled', 'payment_failed']).to.include(o.status));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Nhóm đã hủy",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/orders?status=cancelled&per_page=20"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": null,\n  \"data\": [],\n  \"errors\": null,\n  \"meta\": { \"current_page\": 1, \"per_page\": 20, \"total\": 0, \"last_page\": 1 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET orders/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + actions do backend tính', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('order_id')));",
+                  "  pm.expect(data.actions).to.have.property('can_cancel');",
+                  "  pm.expect(data.timeline.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Chi tiết đơn",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/orders/7"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": null,\n  \"data\": {\n    \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\",\n    \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\",\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"unit\": \"Bó\", \"unit_price\": 18000, \"quantity\": 1, \"line_total\": 18000, \"can_review\": false, \"review_id\": null }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"discount_amount\": 0, \"total\": 35600, \"note\": \"Ít cay\",\n    \"shipping\": { \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"address_note\": \"Gọi trước khi giao\", \"lat\": 11.0005, \"lng\": 106.6745, \"distance_km\": 2.9 },\n    \"shipper\": null,\n    \"timeline\": [{ \"status\": \"pending_confirmation\", \"label\": \"Chờ xác nhận\", \"at\": \"2026-10-16T09:30:00+07:00\", \"note\": null }],\n    \"actions\": { \"can_cancel\": true, \"can_confirm_received\": false, \"can_request_support\": false, \"can_pay\": false, \"show_otp\": false },\n    \"cancel_reason\": null, \"cancelled_at\": null, \"created_at\": \"2026-10-16T09:30:00+07:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST orders/{id}/cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Đặt nhầm sản phẩm\"\n}"
+            },
+            "url": "{{base_url}}/orders/{{order_id}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, đơn cancelled + payment failed', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.status).to.eql('cancelled');",
+                  "  pm.expect(data.payment_status).to.eql('failed');",
+                  "  pm.expect(data.actions.can_cancel).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 Đã hủy đơn hàng",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/orders/7/cancel"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã hủy đơn hàng\",\n  \"data\": {\n    \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"cancelled\", \"status_label\": \"Đã hủy\",\n    \"payment_method\": \"cod\", \"payment_status\": \"failed\",\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"unit\": \"Bó\", \"unit_price\": 18000, \"quantity\": 1, \"line_total\": 18000, \"can_review\": false, \"review_id\": null }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"discount_amount\": 0, \"total\": 35600, \"note\": \"Ít cay\",\n    \"shipping\": { \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"address_note\": \"Gọi trước khi giao\", \"lat\": 11.0005, \"lng\": 106.6745, \"distance_km\": 2.9 },\n    \"shipper\": null,\n    \"timeline\": [{ \"status\": \"pending_confirmation\", \"label\": \"Chờ xác nhận\", \"at\": \"2026-10-16T09:30:00+07:00\", \"note\": null }, { \"status\": \"cancelled\", \"label\": \"Đã hủy\", \"at\": \"2026-10-16T09:35:00+07:00\", \"note\": \"Đặt nhầm sản phẩm\" }],\n    \"actions\": { \"can_cancel\": false, \"can_confirm_received\": false, \"can_request_support\": false, \"can_pay\": false, \"show_otp\": false },\n    \"cancel_reason\": \"Đặt nhầm sản phẩm\", \"cancelled_at\": \"2026-10-16T09:35:00+07:00\", \"created_at\": \"2026-10-16T09:30:00+07:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+            },
+            {
+              "name": "422 Thiếu lý do",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/orders/7/cancel"
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Dữ liệu không hợp lệ\",\n  \"code\": \"VALIDATION_ERROR\",\n  \"data\": null,\n  \"errors\": { \"reason\": [\"Lý do hủy không được để trống.\"] },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST orders/{id}/cancel (lần 2 → 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Bấm lại\"\n}"
+            },
+            "url": "{{base_url}}/orders/{{order_id}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 CANCEL_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('CANCEL_NOT_ALLOWED');",
+                  "  pm.expect(body.errors.status).to.eql('cancelled');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 CANCEL_NOT_ALLOWED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{base_url}}/orders/7/cancel"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Không thể hủy đơn ở trạng thái hiện tại.\",\n  \"code\": \"CANCEL_NOT_ALLOWED\",\n  \"data\": null,\n  \"errors\": { \"status\": \"cancelled\" },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET orders/999999 (→ 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "404 NOT_FOUND",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{base_url}}/orders/999999"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Không tìm thấy dữ liệu yêu cầu.\",\n  \"code\": \"NOT_FOUND\",\n  \"data\": null,\n  \"errors\": null,\n  \"meta\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payments VNPay (8a)",
+      "description": "Chạy POST orders/preview trước. IPN không có request ở đây (cần secret): dùng 'php artisan vnpay:simulate-ipn {txnRef}' (chỉ APP_ENV=local) hoặc thử sandbox thật qua cloudflared (README, mục VNPay Sandbox).",
+      "item": [
+        {
+          "name": "POST orders (VNPay)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"vnpay\",\n  \"expected_total\": {{preview_total}},\n  \"idempotency_key\": \"{{idempotency_key}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{base_url}}/orders"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$randomUUID}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 pending_payment + pay_vnpay, gán order_id', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.status).to.eql('pending_payment');",
+                  "  pm.expect(data.next_action).to.eql('pay_vnpay');",
+                  "  pm.collectionVariables.set('order_code', data.code);",
+                  "  pm.collectionVariables.set('order_id', data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST payments/vnpay/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"order_id\": {{order_id}}\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{base_url}}/payments/vnpay/create"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + payment_url, gán payment_url (mở bằng trình duyệt, trả bằng thẻ NCB sandbox)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.payment_url).to.include('vnp_SecureHash=');",
+                  "  pm.collectionVariables.set('payment_url', data.payment_url);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 PAYMENT_NOT_ALLOWED",
+              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/payments/vnpay/create" },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Không thể thanh toán đơn này lúc này.\",\n  \"code\": \"PAYMENT_NOT_ALLOWED\",\n  \"data\": null,\n  \"errors\": { \"reason\": \"expired\", \"status\": \"pending_payment\" },\n  \"meta\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET orders/{id}/payment-status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}/payment-status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đủ trường', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data).to.have.all.keys('order_status', 'payment_status', 'paid_at', 'refund_pending');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST orders/{id}/cancel (VNPay chờ thanh toán, 8b)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Đổi ý, không thanh toán nữa\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{base_url}}/orders/{{order_id}}/cancel",
+            "description": "Chạy sau 'POST orders (VNPay)' (+ create nếu muốn). Khách hủy được đơn pending_payment bất cứ lúc nào; lần thử VNPay pending → failed, hàng giữ được nhả."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, VNPay chờ thanh toán → cancelled + failed, hết nút hủy/trả', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.status).to.eql('cancelled');",
+                  "  pm.expect(data.payment_status).to.eql('failed');",
+                  "  pm.expect(data.actions.can_cancel).to.eql(false);",
+                  "  pm.expect(data.actions.can_pay).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET payments/vnpay/return (không chữ ký → trang 'Không xác thực được')",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/payments/vnpay/return?vnp_ResponseCode=00&vnp_TxnRef={{order_code}}P1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 HTML, chỉ hiển thị, không đổi đơn', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.include('Không xác thực được kết quả');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shipper",
+      "description": "Thứ tự: login shipper → WEB lấy CSRF → WEB login staff → assign (cần {{order_id}} của đơn ready_for_delivery) → các request shipper. Token shipper lưu riêng ở {{shipper_token}}, không đè {{token}} của khách.",
+      "item": [
+        {
+          "name": "POST auth/login (shipper)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"{{shipper_login}}\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman shipper\"\n}"
+            },
+            "url": "{{base_url}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + lưu shipper_token, shipper_id', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.user.role).to.eql('shipper');",
+                  "  pm.collectionVariables.set('shipper_token', data.token);",
+                  "  pm.collectionVariables.set('shipper_id', data.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WEB GET admin/login (lấy CSRF)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "url": "{{web_url}}/admin/login",
+            "description": "Postman giữ cookie phiên theo domain; lấy `_token` trong form (đã đăng nhập thì bị chuyển về /admin, form đăng xuất cũng có `_token`)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + lưu csrf_token', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const m = pm.response.text().match(/name=\"_token\" value=\"([^\"]+)\"/);",
+                  "  pm.expect(m, 'không thấy _token').to.not.be.null;",
+                  "  pm.collectionVariables.set('csrf_token', m[1]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WEB POST admin/login (staff)",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_token",
+                  "value": "{{csrf_token}}"
+                },
+                {
+                  "key": "login",
+                  "value": "{{staff_login}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{demo_password}}"
+                }
+              ]
+            },
+            "url": "{{web_url}}/admin/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('302 về /admin (đăng nhập được)', () => {",
+                  "  pm.response.to.have.status(302);",
+                  "  pm.expect(pm.response.headers.get('Location')).to.not.include('/login');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WEB POST admin/orders/{id}/assign (phân công / đổi shipper)",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Referer",
+                "value": "{{web_url}}/admin"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "_token",
+                  "value": "{{csrf_token}}"
+                },
+                {
+                  "key": "shipper_id",
+                  "value": "{{shipper_id}}"
+                }
+              ]
+            },
+            "url": "{{web_url}}/admin/orders/{{order_id}}/assign",
+            "description": "Đơn phải ở ready_for_delivery / redelivery_requested (hoặc assigned_to_shipper để đổi shipper). Web chỉ trả 302 kèm flash, lỗi nằm trong session: xem kết quả bằng HeidiSQL (delivery_assignments, order_status_histories), hoặc dùng `php artisan order:staff {mã} assigned_to_shipper --as=staff01@gofoody.test --shipper=shipper01@gofoody.test` để thấy thông báo lỗi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('302 quay lại trang trước (419 = hết CSRF, chạy lại WEB GET admin/login)', () => {",
+                  "  pm.response.to.have.status(302);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET shipper/orders (tab active)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "url": "{{base_url}}/shipper/orders?tab=active"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đơn của mình', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.meta).to.have.property('total');",
+                  "  if (body.data.length) pm.expect(body.data[0]).to.have.all.keys('id', 'code', 'status', 'status_label', 'receiver_name', 'address', 'distance_km', 'total', 'payment_method', 'cod_amount', 'item_count', 'assigned_at');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET shipper/orders?tab=history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "url": "{{base_url}}/shipper/orders?tab=history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET shipper/orders/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "url": "{{base_url}}/shipper/orders/{{order_id}}",
+            "description": "404 nếu đơn không phải của shipper này hoặc shipper đã bị đổi ra."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + actions, không lộ email khách', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.actions).to.have.all.keys('can_pick_up', 'can_start', 'can_verify_otp', 'can_fail');",
+                  "  pm.expect(data.maps_url).to.include('google.com/maps');",
+                  "  pm.expect(pm.response.text()).to.not.include('@gofoody.test');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST shipper/orders/{id}/pick-up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "url": "{{base_url}}/shipper/orders/{{order_id}}/pick-up"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 shipper_received (gửi lần 2 → 409 INVALID_TRANSITION)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.status).to.eql('shipper_received');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST shipper/orders/{id}/fail (other thiếu note → 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"other\"\n}"
+            },
+            "url": "{{base_url}}/shipper/orders/{{order_id}}/fail"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 note bắt buộc khi other', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().errors).to.have.property('note');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST shipper/orders/{id}/fail",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"customer_unreachable\",\n  \"note\": \"Gọi 3 lần không nghe máy\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{base_url}}/shipper/orders/{{order_id}}/fail"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 delivery_failed', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.status).to.eql('delivery_failed');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET shipper/orders/999999 (→ 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "url": "{{base_url}}/shipper/orders/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Giao hàng OTP",
+      "description": "Chạy sau thư mục Shipper với {{order_id}} đã pick-up (shipper_received). Thứ tự: start-delivery (shipper) → GET delivery-otp (khách, lưu {{delivery_otp}}) → verify-otp (shipper). {{token}} là token khách chủ đơn. Tạo lại mã tối đa 3 lần/lượt giao, lần 4 → 409 OTP_REGENERATE_LIMIT.",
+      "item": [
+        {
+          "name": "POST shipper/orders/{id}/start-delivery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "url": "{{base_url}}/shipper/orders/{{order_id}}/start-delivery"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 delivering, can_verify_otp (gửi lần 2 → 409 INVALID_TRANSITION)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('delivering');",
+                  "  pm.expect(d.actions.can_verify_otp).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET orders/{id}/delivery-otp (khách)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}/delivery-otp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + lưu delivery_otp', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.otp).to.match(/^\\d{6}$/);",
+                  "  pm.expect(d).to.have.all.keys('otp', 'expires_at', 'attempts_left', 'locked_until', 'regenerations_left');",
+                  "  pm.collectionVariables.set('delivery_otp', d.otp);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST orders/{id}/delivery-otp/regenerate (khách)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}/delivery-otp/regenerate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 mã mới (lần 4 → 409 OTP_REGENERATE_LIMIT)', () => {",
+                  "  if (pm.response.code === 409) {",
+                  "    pm.expect(pm.response.json().code).to.eql('OTP_REGENERATE_LIMIT');",
+                  "    pm.expect(pm.response.json().errors.max).to.eql(3);",
+                  "    return;",
+                  "  }",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.collectionVariables.set('delivery_otp', pm.response.json().data.otp);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST shipper/orders/{id}/verify-otp (sai → 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"000000\"\n}"
+            },
+            "url": "{{base_url}}/shipper/orders/{{order_id}}/verify-otp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 OTP_INVALID + remaining_attempts (lần 5 → 423 OTP_LOCKED)', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().code).to.eql('OTP_INVALID');",
+                  "  pm.expect(pm.response.json().errors).to.have.property('remaining_attempts');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST shipper/orders/{id}/verify-otp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{shipper_token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otp\": \"{{delivery_otp}}\"\n}"
+            },
+            "url": "{{base_url}}/shipper/orders/{{order_id}}/verify-otp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 delivered', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.status).to.eql('delivered');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST orders/{id}/confirm-received",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}/confirm-received"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 completed, hết nút xác nhận', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.status).to.eql('completed');",
+                  "  pm.expect(data.actions.can_confirm_received).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST orders/{id}/confirm-received (lần 2 → 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "vi"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}/confirm-received"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 INVALID_TRANSITION', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.code).to.eql('INVALID_TRANSITION');",
+                  "  pm.expect(json.errors.from).to.eql('completed');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "B4-B (OTP trên Emulator)",
+      "description": "Đăng nhập theo vai trò và GET chỉ đọc để tìm/xác minh id đơn test. Không có POST thay đổi đơn trong thư mục này.",
+      "item": [
+        {
+          "name": "B4-B Login Customer02",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"customer02@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman B4-B customer\"\n}" },
+            "url": "{{base_url}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + customer02 + lưu customer_token', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.data.user.role).to.eql('customer');",
+                  "  pm.expect(body.data.user.email).to.eql('customer02@gofoody.test');",
+                  "  pm.collectionVariables.set('customer_token', body.data.token);",
+                  "  pm.collectionVariables.set('token', body.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B4-B Login Shipper01",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"shipper01@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman B4-B shipper\"\n}" },
+            "url": "{{base_url}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + shipper01 + lưu shipper_token, shipper_id', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(body.data.user.role).to.eql('shipper');",
+                  "  pm.expect(body.data.user.email).to.eql('shipper01@gofoody.test');",
+                  "  pm.collectionVariables.set('shipper_token', body.data.token);",
+                  "  pm.collectionVariables.set('shipper_id', body.data.user.id);",
+                  "  pm.collectionVariables.set('token', body.data.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B4-B GET me (customer02)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đúng customer02 (route có account.active → tài khoản đang hoạt động)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.role).to.eql('customer');",
+                  "  pm.expect(data.email).to.eql('customer02@gofoody.test');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B4-B GET me (shipper01)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{shipper_token}}" }
+            ],
+            "url": "{{base_url}}/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + đúng shipper01 đang hoạt động, khớp shipper_id', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.role).to.eql('shipper');",
+                  "  pm.expect(data.email).to.eql('shipper01@gofoody.test');",
+                  "  pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('shipper_id')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B4-B GET shipper/orders (quyền API shipper)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{shipper_token}}" }
+            ],
+            "url": "{{base_url}}/shipper/orders?tab=active"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 (role:shipper được vào API shipper)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B4-B GET orders?status=processing (tìm id theo mã)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/orders?status=processing&per_page=50"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Nhóm processing gồm pending_confirmation, confirmed, preparing, ready_for_delivery, assigned_to_shipper (OrderStatus::group).",
+                  "pm.test('Tìm đúng mã b4b_order_code → gán order_id', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const code = pm.collectionVariables.get('b4b_order_code');",
+                  "  pm.expect(code, 'chưa điền b4b_order_code').to.match(/^GF\\d+$/);",
+                  "  pm.expect(code, 'không dùng đơn cũ').to.not.eql('GF2610240031');",
+                  "  const order = pm.response.json().data.find(o => o.code === code);",
+                  "  pm.expect(order, 'không thấy mã trong nhóm processing').to.be.an('object');",
+                  "  pm.collectionVariables.set('order_id', order.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B4-B GET orders/{id} (xác minh mã + trạng thái)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "pm.test('200 + đúng id và mã đơn test', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('order_id')));",
+                  "  pm.expect(data.code).to.eql(pm.collectionVariables.get('b4b_order_code'));",
+                  "});",
+                  "pm.test('Trạng thái hiện tại: ' + (data && data.status), () => {});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Firebase chat (11.1)",
+      "description": "Custom token cho chat hỗ trợ. Chạy 'POST auth/login' (khách) và 'POST auth/login (shipper)' trước. Không lưu firebase_token vào biến collection. GET /admin/firebase-token dùng phiên web nên không có trong collection.",
+      "item": [
+        {
+          "name": "POST firebase/token (khách)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/firebase/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + token, uid trùng phòng của chính khách', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.firebase_token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.uid).to.match(/^u_\\d+$/);",
+                  "  pm.expect(data.room_id).to.eql(data.uid);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST firebase/token (shipper → 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{shipper_token}}" }
+            ],
+            "url": "{{base_url}}/firebase/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 FORBIDDEN, không cấp token', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "GET notifications (khách)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/notifications?page=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + phân trang + meta.unread_count', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  pm.expect(body.meta.unread_count).to.be.a('number');",
+                  "  pm.expect(body.meta.current_page).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST notifications/999999999/read (không có / của người khác → 404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/notifications/999999999/read"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST notifications/read-all (khách)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/notifications/read-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + unread_count = 0', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().meta.unread_count).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET notifications (shipper → 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{shipper_token}}" }
+            ],
+            "url": "{{base_url}}/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 FORBIDDEN', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().code).to.eql('FORBIDDEN');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

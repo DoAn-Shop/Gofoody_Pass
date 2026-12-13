@@ -1,0 +1,7 @@
+{
+  "dart.analysisExcludedFolders": [
+    "firebase/node_modules",
+    "gofoody_backend/node_modules",
+    "gofoody_backend/vendor"
+  ]
+}

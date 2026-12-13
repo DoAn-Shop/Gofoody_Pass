@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; --brand: #b3361a; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: Canvas; color: CanvasText; }
+main { max-width: 28rem; margin: 0 auto; padding: 3rem 1rem; text-align: center; }
+h1 { margin: 0 0 1rem; }
+.btn { display: inline-block; min-height: 48px; padding: 0.75rem 1.5rem; border-radius: 0.75rem; background: var(--brand); color: #fff; font-weight: 600; text-decoration: none; box-sizing: border-box; }
+.btn:focus-visible { outline: 3px solid CanvasText; outline-offset: 2px; }
+.note { font-size: 0.9rem; margin-top: 1.5rem; }
+[hidden] { display: none !important; }

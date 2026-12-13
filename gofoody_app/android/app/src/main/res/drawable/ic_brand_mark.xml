@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dấu nhận diện GoFoody "Refined Bowl & Sprout". Nguồn chuẩn:
+     assets/brand/gofoody_mark_d1.svg – pathData chép nguyên từ đó, không chỉnh tọa độ.
+     Khung 72×72; hình học trùng lib/core/widgets/brand_mark.dart để splash native → Flutter không lệch. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="144dp"
+    android:height="144dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <!-- Bát: nửa hình tròn miệng phẳng, tâm (36,39), bán kính 19 -->
+    <path
+        android:fillColor="@color/brand_mark"
+        android:pathData="M17,39H55A19,19 0 0 1 17,39Z" />
+    <!-- Lá lớn bên phải -->
+    <path
+        android:fillColor="@color/brand_mark"
+        android:pathData="M36,36C36,26 41,19 50,17C50,27 45,34 36,36Z" />
+    <!-- Lá nhỏ bên trái -->
+    <path
+        android:fillColor="@color/brand_mark"
+        android:pathData="M36,36C35,30 30,25 23,24C23,31 28,35 36,36Z" />
+</vector>

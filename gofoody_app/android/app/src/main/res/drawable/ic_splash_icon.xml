@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon splash Android 12+. Hệ điều hành vẽ icon trong khung 288dp; lề 25% mỗi cạnh để dấu nhận diện
+     hiện đúng 144dp như splash trước Android 12 và Flutter Splash (đo trên API 36: không lề thì to gấp đôi). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_brand_mark"
+    android:inset="25%" />

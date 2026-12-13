@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GoFoody D1 "Refined Bowl & Sprout" – nguồn hình học chuẩn (D207B, chủ dự án chọn 05/12/2026).
+     Ba subpath: bát nửa tròn miệng phẳng · lá phải lớn · lá trái nhỏ. Khung 72×72, tô một màu.
+     Bản triển khai tương ứng (phải giữ trùng hình học với file này):
+       - android/app/src/main/res/drawable/ic_brand_mark.xml (splash native)
+       - android/app/src/main/res/drawable/ic_launcher_foreground.xml (launcher thích ứng: translate 14.4, scale 1.1 trên khung 108)
+       - lib/core/widgets/brand_mark.dart (Flutter CustomPainter)
+       - android/app/src/main/res/mipmap-*/ic_launcher.png (render từ file này)
+     Chỉ là file thiết kế: không khai báo trong pubspec.yaml, không đóng gói vào app. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+  <path fill="currentColor" d="M17,39H55A19,19 0 0 1 17,39Z M36,36C36,26 41,19 50,17C50,27 45,34 36,36Z M36,36C35,30 30,25 23,24C23,31 28,35 36,36Z"/>
+</svg>

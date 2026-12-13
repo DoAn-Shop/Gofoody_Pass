@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Mở đơn trong GoFoody</title>
+  <link rel="stylesheet" href="/assets/open.css">
+</head>
+<body>
+  <!-- Trang dự phòng khi Android chưa mở App Link. Không hiện dữ liệu đơn, không gọi API; JS ở /assets/open.js (CSP không cho inline). -->
+  <main>
+    <h1>GoFoody</h1>
+    <p id="msg" role="status">Đang chuẩn bị liên kết mở ứng dụng…</p>
+    <a id="open" class="btn" href="#" hidden>Mở trong GoFoody</a>
+    <p id="note" class="note" hidden>Nếu không có gì xảy ra, có thể máy chưa cài ứng dụng GoFoody hoặc trình duyệt này không hỗ trợ mở ứng dụng. Hãy cài GoFoody, rồi quét lại mã bằng camera điện thoại.</p>
+    <noscript><p>Cần bật JavaScript để dùng nút mở ứng dụng. Bạn cũng có thể quét lại mã bằng camera điện thoại đã cài GoFoody.</p></noscript>
+  </main>
+  <script src="/assets/open.js" defer></script>
+</body>
+</html>

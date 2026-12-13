@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash native trước Android 12 – nền theo sáng/tối của hệ điều hành, dấu nhận diện căn giữa,
+     kích thước cố định 144dp (không kéo giãn), khớp vị trí BrandMark trên Flutter Splash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item
+        android:width="144dp"
+        android:height="144dp"
+        android:drawable="@drawable/ic_brand_mark"
+        android:gravity="center" />
+</layer-list>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher thích ứng API 26–32 (nền xanh lá + dấu GoFoody trắng). API 33+ dùng mipmap-anydpi-v33 (thêm monochrome);
+     API 24–25 dùng mipmap-*/ic_launcher.png. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màu splash native, khớp token Flutter bản sáng (AppColors.paper / AppColors.leaf). -->
+<resources>
+    <color name="splash_background">#FFFFFF</color>
+    <color name="brand_mark">#1F7A4D</color>
+    <!-- Nền launcher thích ứng, cố định (không đổi theo sáng/tối nên chỉ khai báo ở values). -->
+    <color name="ic_launcher_background">#1F7A4D</color>
+</resources>

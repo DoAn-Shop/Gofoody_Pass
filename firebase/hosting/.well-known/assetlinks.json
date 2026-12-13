@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.edu.tdmu.gofoody",
+      "sha256_cert_fingerprints": [
+        "28:2F:85:B7:34:07:EE:CF:25:F1:A4:87:6F:62:DF:B3:F5:DC:73:BE:AE:9D:3B:21:2B:D6:C3:1F:B3:E3:8C:FF",
+        "B1:D2:93:43:60:7F:5A:61:35:3A:FF:8B:74:23:A8:C2:91:2B:22:88:F1:0D:D5:6E:BF:60:D6:55:B2:AE:4C:B7"
+      ]
+    }
+  }
+]

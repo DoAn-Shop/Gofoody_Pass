@@ -1,0 +1,191 @@
+rules_version = '2';
+
+// =====================================================================
+// GoFoody – Firestore Security Rules
+// Phạm vi: CHỈ chat khách hàng <-> cửa hàng (support_rooms).
+// Mọi dữ liệu nghiệp vụ (sản phẩm, đơn hàng, thanh toán) nằm ở MySQL.
+//
+// Danh tính: Laravel tạo Firebase Custom Token
+//   uid   = "u_" + users.id
+//   claim = { role: "customer" | "staff" | "admin", av: users.authz_version }  (role khác/thiếu -> từ chối)
+// Quyền hiện hành: authz/{uid} = { v, role, active, updatedAt } do server ghi; chỉ cho phép khi
+//   active, role khớp claim và v == claim av (khóa/đổi role/đặt lại mật khẩu/xóa -> v tăng -> token cũ mất quyền).
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Hàm dùng chung ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    // Thiếu claim -> '' -> không khớp vai trò nào -> từ chối
+    function role() {
+      return request.auth.token.get('role', '');
+    }
+    // Quyền hiện hành do server ghi ở authz/{uid} (client không đọc/ghi được – catch-all cuối file).
+    // Token (kể cả ID token còn hạn) chỉ dùng được khi active, vai trò khớp và claim av == v hiện tại.
+    // Thiếu tài liệu -> get() lỗi -> từ chối. Khóa/đổi role/đặt lại mật khẩu/xóa -> v tăng -> token cũ mất quyền ngay.
+    function currentAuthz() {
+      let a = get(/databases/$(database)/documents/authz/$(request.auth.uid)).data;
+      return a.active == true && a.role == role() && a.v == request.auth.token.get('av', -1);
+    }
+    function isCustomer() {
+      return signedIn() && role() == 'customer' && currentAuthz();
+    }
+    function isStaff() {
+      return signedIn() && role() in ['staff', 'admin'] && currentAuthz();
+    }
+    function validRoomId(roomId) {
+      return roomId.matches('^u_[0-9]+$');
+    }
+    function isRoomOwner(roomId) {
+      return isCustomer() && validRoomId(roomId) && request.auth.uid == roomId;
+    }
+    function canAccessRoom(roomId) {
+      return validRoomId(roomId) && (isRoomOwner(roomId) || isStaff());
+    }
+    // Chỉ cho phép đúng các khóa được liệt kê thay đổi
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    // Có đủ và chỉ có đúng các khóa
+    function exactKeys(keys) {
+      return request.resource.data.keys().hasAll(keys)
+        && request.resource.data.keys().hasOnly(keys);
+    }
+    // Người gửi tăng bộ đếm của bên kia; "đã đọc" chỉ hạ bộ đếm của mình
+    function otherCounter() {
+      return isCustomer() ? 'unreadForStaff' : 'unreadForCustomer';
+    }
+    function ownCounter() {
+      return isCustomer() ? 'unreadForCustomer' : 'unreadForStaff';
+    }
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/support_rooms/$(roomId);
+    }
+    function messagePath(roomId, messageId) {
+      return /databases/$(database)/documents/support_rooms/$(roomId)/messages/$(messageId);
+    }
+    // Rules không cắt được chuỗi: tin > 200 ký tự chỉ kiểm độ dài bản xem trước
+    function validPreview(preview, text) {
+      return preview is string && preview.size() >= 1 && preview.size() <= 200
+        && (text.size() <= 200 ? preview == text : preview.size() == 200);
+    }
+    // lastMessageId phải trỏ tới đúng 1 tin MỚI tạo trong cùng batch,
+    // của chính người gửi -> không cập nhật phòng/bộ đếm khi không có tin thật.
+    function linksNewOwnMessage(roomId) {
+      let msgId = request.resource.data.lastMessageId;
+      return msgId is string
+        && !exists(messagePath(roomId, msgId))
+        && existsAfter(messagePath(roomId, msgId))
+        && getAfter(messagePath(roomId, msgId)).data.senderId == request.auth.uid
+        && validPreview(request.resource.data.lastMessage,
+                        getAfter(messagePath(roomId, msgId)).data.text);
+    }
+    // Cập nhật phòng dạng 1: gửi tin
+    function isSendUpdate(roomId) {
+      let d = request.resource.data;
+      return onlyChanges(['lastMessage', 'lastMessageAt', 'lastSenderRole',
+                          'lastMessageId', otherCounter(), 'updatedAt'])
+        && d.lastSenderRole == role()
+        && d.lastMessageAt == request.time
+        && d.updatedAt == request.time
+        && d[otherCounter()] == resource.data[otherCounter()] + 1   // FieldValue.increment(1)
+        && linksNewOwnMessage(roomId);
+    }
+    // Cập nhật phòng dạng 2: đánh dấu đã đọc
+    function isMarkRead() {
+      return onlyChanges([ownCounter(), 'updatedAt'])
+        && request.resource.data[ownCounter()] == 0
+        && request.resource.data.updatedAt == request.time;
+    }
+    // ---------- Ảnh chat ----------
+    // Laravel upload Cloudinary vào {CLOUDINARY_FOLDER}/chat/{roomId}/{24 ký tự ngẫu nhiên}; client chỉ ghi URL.
+    // chatCloud() = CLOUDINARY_CLOUD_NAME (công khai, có trong mọi URL ảnh); xác minh 20/11/2026: MATCH với config
+    // và 42/43 URL ảnh đang lưu. chatRoot() = CLOUDINARY_FOLDER (MATCH). Đổi cloud/folder thì sửa cả hai rồi deploy lại.
+    function chatCloud() {
+      return 'eypmxnmb';
+    }
+    function chatRoot() {
+      return 'gofoody';
+    }
+    function validImageUrl(roomId, url) {
+      return url is string && url.size() <= 500
+        && url.matches('^https://res[.]cloudinary[.]com/' + chatCloud() + '/image/upload/(v[0-9]+/)?'
+                       + chatRoot() + '/chat/' + roomId + '/[A-Za-z0-9]{24}[.](jpg|jpeg|png|webp)$');
+    }
+    // Tin chữ: đúng 5 khóa như cũ. Tin ảnh: thêm imageUrl hợp lệ của đúng phòng này.
+    function validMessageKeys(roomId) {
+      let base = ['senderId', 'senderRole', 'text', 'createdAt', 'readAt'];
+      return exactKeys(base)
+        || (exactKeys(base.concat(['imageUrl'])) && validImageUrl(roomId, request.resource.data.imageUrl));
+    }
+    function isOtherSide(senderRole) {
+      return isCustomer() ? senderRole != 'customer' : senderRole == 'customer';
+    }
+
+    // ---------- Phòng hỗ trợ: support_rooms/{roomId} ----------
+    // roomId = uid của khách hàng (vd "u_12") -> mỗi khách đúng 1 phòng.
+    match /support_rooms/{roomId} {
+      allow get: if canAccessRoom(roomId);
+      // Khách luôn get theo id phòng của mình, không được list (kể cả có where)
+      allow list: if isStaff();
+
+      // Khách tạo phòng của mình cùng batch với tin đầu tiên.
+      // Phòng đã có thì set bị tính là update -> bị luật update chặn (không ghi đè).
+      allow create: if isRoomOwner(roomId)
+        && exactKeys(['customerId', 'customerName', 'lastMessage', 'lastMessageAt',
+                      'lastSenderRole', 'lastMessageId', 'unreadForStaff',
+                      'unreadForCustomer', 'updatedAt'])
+        && request.resource.data.customerId == roomId
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() <= 100
+        && request.resource.data.lastSenderRole == 'customer'
+        && request.resource.data.unreadForStaff == 1
+        && request.resource.data.unreadForCustomer == 0
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && linksNewOwnMessage(roomId);
+
+      // customerId, customerName không nằm trong danh sách được đổi -> cố định.
+      allow update: if canAccessRoom(roomId)
+        && (isSendUpdate(roomId) || isMarkRead());
+
+      allow delete: if false;
+
+      // ---------- Tin nhắn ----------
+      // Không có rule {path=**}/messages -> collectionGroup('messages') bị chặn.
+      match /messages/{messageId} {
+        allow get, list: if canAccessRoom(roomId);
+
+        // Phải đi cùng batch cập nhật phòng trỏ lastMessageId về tin này
+        // (staff không gửi được vào phòng chưa tồn tại).
+        allow create: if canAccessRoom(roomId)
+          && validMessageKeys(roomId)                                 // imageUrl tùy chọn
+          && request.resource.data.senderId == request.auth.uid      // không giả danh người khác
+          && request.resource.data.senderRole == role()               // vai trò khớp token
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time          // dùng serverTimestamp()
+          && request.resource.data.readAt == null
+          && getAfter(roomPath(roomId)).data.lastMessageId == messageId
+          && getAfter(roomPath(roomId)).data.lastSenderRole == role();
+
+        // Chỉ đánh dấu "đã xem" 1 lần tin của BÊN KIA, không sửa nội dung.
+        allow update: if canAccessRoom(roomId)
+          && isOtherSide(resource.data.senderRole)
+          && resource.data.readAt == null
+          && onlyChanges(['readAt'])
+          && request.resource.data.readAt == request.time;
+
+        allow delete: if false;
+      }
+    }
+
+    // ---------- Mặc định: chặn mọi thứ khác ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

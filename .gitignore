@@ -1,0 +1,92 @@
+# ===== Bí mật – không bao giờ commit =====
+.env
+.env.*
+!.env.example
+**/storage/app/firebase/
+*service-account*.json
+*firebase-adminsdk*.json
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties
+**/android/app/upload-keystore*
+**/lib/core/config/secrets.dart
+
+# ===== Laravel =====
+# Thư mục storage/ và bootstrap/cache/ có .gitignore riêng giữ cấu trúc thư mục.
+gofoody_backend/vendor/
+gofoody_backend/node_modules/
+gofoody_backend/public/build/
+gofoody_backend/public/hot
+gofoody_backend/public/storage
+gofoody_backend/.phpunit.cache/
+gofoody_backend/.phpunit.result.cache
+gofoody_backend/auth.json
+
+# ===== Flutter =====
+gofoody_app/.dart_tool/
+gofoody_app/.flutter-plugins
+gofoody_app/.flutter-plugins-dependencies
+gofoody_app/.pub-cache/
+gofoody_app/build/
+gofoody_app/coverage/
+gofoody_app/android/.gradle/
+gofoody_app/android/.kotlin/
+gofoody_app/android/local.properties
+gofoody_app/android/app/debug/
+gofoody_app/android/app/profile/
+gofoody_app/android/app/release/
+*.apk
+*.aab
+app.*.symbols
+app.*.map.json
+# Cấu hình Flutter thật (API URL, key) – chỉ commit file *.example.json
+gofoody_app/env/*.json
+!gofoody_app/env/*.example.json
+
+# ===== Firebase CLI =====
+firebase/node_modules/
+.firebaserc
+.firebase/
+firebase/.firebaserc
+firebase/.firebase/
+firebase-debug*.log
+firestore-debug*.log
+ui-debug*.log
+
+# ===== Postman (dữ liệu cục bộ) =====
+postman/*.postman_environment.json
+!postman/*.example.postman_environment.json
+postman/.postman/
+postman/postman/
+
+# ===== Kết quả kiểm thử / QA =====
+coverage/
+test-results/
+*.lcov
+*.junit.xml
+
+# ===== Công cụ AI hỗ trợ phát triển =====
+.claude/
+CLAUDE.md
+.cursor/
+.aider*
+
+# ===== IDE / OS =====
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Tạm / nhật ký =====
+*.log
+*.tmp
+*.bak
+*.swp
+*.sql
+*.sql.gz
