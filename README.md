@@ -1,485 +1,451 @@
 # GoFoody
 
-GoFoody là hệ thống bán thực phẩm tươi trực tuyến, gồm ứng dụng di động cho **khách hàng** và **shipper**, web quản trị cho **quản trị viên** và **nhân viên**, cùng một REST API dùng chung. Hệ thống bao quát toàn bộ vòng đời một đơn hàng: khách chọn sản phẩm, thanh toán (COD hoặc VNPay), cửa hàng xác nhận và xuất kho theo lô, shipper giao hàng và xác nhận bằng mã OTP hoặc mã QR, sau đó khách nhận hàng, đánh giá và được hỗ trợ khi có sự cố.
+GoFoody kết nối khách mua thực phẩm tươi, cửa hàng và người giao hàng. Khách đặt hàng trên Android, cửa hàng xử lý đơn và quản lý tồn kho theo lô trên web, shipper nhận việc và xác nhận giao hàng trong cùng ứng dụng Android. Laravel kiểm tra quyền, tính giá, phí giao hàng và giảm giá, đồng thời quản lý trạng thái đơn, thanh toán và tồn kho.
 
-Ứng dụng di động và web quản trị không truy cập cơ sở dữ liệu trực tiếp: mọi nghiệp vụ đi qua backend Laravel. Giá, giảm giá, phí giao hàng và tổng tiền luôn do backend tính. Firebase chỉ đảm nhận chat thời gian thực, thông báo đẩy và trang mở mã QR.
+GoFoody đã được triển khai trên VPS và **nghiệm thu ngày 15/12/2026** với các giới hạn vận hành nêu trong phần [Phạm vi nghiệm thu](#phạm-vi-nghiệm-thu).
 
+> [!IMPORTANT]
+> Ứng dụng kết nối hệ thống Production. **VNPay đang dùng Sandbox**, chỉ phục vụ thanh toán thử nghiệm. Đơn thử vẫn được ghi vào cơ sở dữ liệu của hệ thống và có thể làm thay đổi tồn kho.
+
+## Mục lục
+
+- [Truy cập sản phẩm](#truy-cập-sản-phẩm)
+- [Vai trò và chức năng](#vai-trò-và-chức-năng)
+- [Kiến trúc Production](#kiến-trúc-production)
+- [VNPay Sandbox](#vnpay-sandbox)
+- [Triển khai và vận hành](#triển-khai-và-vận-hành)
+- [Bảo mật, sao lưu và khôi phục](#bảo-mật-sao-lưu-và-khôi-phục)
+- [Phạm vi nghiệm thu](#phạm-vi-nghiệm-thu)
+- [Kho mã nguồn](#kho-mã-nguồn)
+- [Phát triển và kiểm thử cục bộ](#phát-triển-và-kiểm-thử-cục-bộ)
+- [Cấu hình tích hợp](#cấu-hình-tích-hợp)
+- [Đóng gói APK](#đóng-gói-apk)
+
+## Truy cập sản phẩm
+
+| Điểm truy cập | Địa chỉ | Mục đích |
+|---|---|---|
+| Website | [gofoody.id.vn](https://gofoody.id.vn/) | Trang chào của hệ thống |
+| Web quản trị | [Đăng nhập](https://gofoody.id.vn/admin/login) · [Tổng quan](https://gofoody.id.vn/admin) · [Đơn hàng](https://gofoody.id.vn/admin/orders) | Admin và Staff dùng chung cổng đăng nhập, nội dung theo quyền |
+| REST API | `https://gofoody.id.vn/api/v1` | Địa chỉ gốc để ghép với đường dẫn API, ví dụ [danh mục](https://gofoody.id.vn/api/v1/categories) |
+| Kiểm tra ứng dụng | [GET /up](https://gofoody.id.vn/up) | Kiểm tra Laravel có phản hồi |
+
+### Sử dụng APK đã phát hành
+
+1. Nhận APK Release đã ký từ đơn vị phát hành GoFoody. Cài đặt trên Android hoặc cập nhật bản đã cài bằng APK có cùng chữ ký. Tên gói là `vn.edu.tdmu.gofoody`.
+2. Mở GoFoody khi có Internet. Customer có thể đăng ký hoặc đăng nhập. Shipper đăng nhập bằng tài khoản được cửa hàng phân quyền. Ứng dụng hiển thị giao diện tương ứng với vai trò.
+3. Cho phép thông báo nếu muốn nhận cập nhật đơn hàng. Khi đặt hàng, kiểm tra địa chỉ, phí giao và tổng tiền trên màn hình Checkout.
+
+**Customer và Shipper dùng chung một APK.** Không cần tự build, bật laptop, kết nối USB, chạy `adb reverse`, `php artisan serve`, Docker Local hay ngrok trên Windows. API và dịch vụ nhận thông báo thanh toán chạy trên VPS.
+
+## Vai trò và chức năng
+
+### Customer · Ứng dụng Android
+
+- **Tài khoản** — Đăng ký, đăng nhập bằng mật khẩu hoặc Google, khôi phục mật khẩu bằng OTP qua email, chỉnh hồ sơ, ảnh đại diện và sổ địa chỉ.
+- **Mua hàng** — Duyệt banner và danh mục, tìm kiếm, lọc và sắp xếp sản phẩm, xem chi tiết và đánh giá, lưu yêu thích, quản lý giỏ và mua lại từ đơn đã hoàn tất.
+- **Checkout** — Chọn vị trí trên bản đồ, xem phí theo khoảng cách, áp dụng mã giảm tiền hàng và phí giao, xem trước tổng tiền, chọn COD hoặc VNPay Sandbox.
+- **Sau đặt hàng** — Theo dõi đơn, hủy khi còn đủ điều kiện, mở mã QR và OTP giao hàng, xác nhận đã nhận hàng, đánh giá sản phẩm đã mua và theo dõi yêu cầu hỗ trợ, khiếu nại hoặc hoàn tiền.
+- **Tương tác** — Đăng bài qua kiểm duyệt, thích, bình luận, báo cáo nội dung, theo dõi hạng thành viên, tham gia vòng quay và đố vui nhận mã giảm giá. Chat với cửa hàng bằng văn bản hoặc ảnh, nhận thông báo và hỏi trợ lý AI về món ăn, sản phẩm.
+
+### Shipper · Ứng dụng Android
+
+Xem đơn được phân công và thông tin giao hàng, nhận hàng tại cửa hàng, bắt đầu giao và cập nhật kết quả. **QR dùng để mở đúng đơn** trong phạm vi được phép. Shipper xác nhận giao thành công bằng **OTP của khách** hoặc báo giao thất bại kèm lý do. Shipper có thể cập nhật thông tin cá nhân và mật khẩu.
+
+### Staff và Admin · Web quản trị
+
+| Nghiệp vụ | Staff và Admin | Quyền bổ sung của Admin |
+|---|---|---|
+| Điều hành | Xem chỉ số trong ngày và việc cần xử lý, tìm và lọc đơn, xem chi tiết, in phiếu, chuyển trạng thái và phân công shipper | Xem biểu đồ 7 ngày, sản phẩm bán chạy, đơn theo trạng thái, lô sắp hết hạn và nhật ký thao tác |
+| Hàng hóa | Xem sản phẩm, nhập và tra cứu lô, xem biến động kho | Quản lý danh mục, sản phẩm, hình ảnh, khóa, mở khóa, điều chỉnh và loại bỏ lô theo điều kiện nghiệp vụ |
+| Hỗ trợ | Chat, xử lý yêu cầu theo đơn, mở yêu cầu hoàn tiền | Xác nhận hoàn tiền |
+| Nội dung | Duyệt bài cộng đồng và xử lý báo cáo bài viết | Xử lý báo cáo đánh giá, quản lý banner, mã giảm giá và minigame |
+| Tài khoản | Quản lý hồ sơ cá nhân | Mời, phân quyền, khóa hoặc quản lý tài khoản, cấu hình vị trí cửa hàng và phí giao hàng |
+
+Ứng dụng hỗ trợ chuyển giữa các tài khoản đã đăng nhập và chọn giao diện sáng, tối hoặc theo hệ thống. Giao diện Customer có tiếng Việt và tiếng Anh. Shipper và web quản trị dùng tiếng Việt. Web quản trị có chế độ sáng và tối.
+
+## Kiến trúc Production
+
+```mermaid
+flowchart TD
+    Mobile["Flutter · Customer / Shipper"] -->|HTTPS · REST| Edge["Caddy · gofoody.id.vn"]
+    Browser["Trình duyệt · Admin / Staff"] -->|HTTPS · /admin| Edge
+    Edge --> Web["Nginx"]
+    Web --> App["PHP-FPM · Laravel API và Blade"]
+    App --> DB[("MariaDB · đơn hàng, kho, phiên, cache, jobs")]
+    Worker["Queue worker"] --> DB
+    Scheduler["Scheduler"] --> DB
+    App --> Services["Cloudinary · AI · Google"]
+    Worker --> Delivery["SMTP · Firebase / FCM"]
+    App --> Firebase["Firebase Auth · Firestore"]
+    Mobile <-->|Chat| Firebase
+    Browser <-->|Chat| Firebase
+    Mobile -->|WebView| Gateway["VNPay Sandbox"]
+    Gateway -->|Return URL| Mobile
+    Gateway -->|IPN HTTPS| Agent["ngrok trên VPS"]
+    Agent --> Proxy["Caddy riêng · chỉ IPN trên loopback"]
+    Proxy --> Web
 ```
- App Flutter (khách hàng, shipper) ──HTTPS/JSON──┐
-                                                 ├──▶ Laravel (REST API /api/v1 + web quản trị /admin) ──▶ MariaDB
- Web quản trị (Admin, Staff) ──────HTTPS─────────┘                 │
-                                                                   ├──▶ Firebase: Auth (custom token), Firestore (chat), FCM, Hosting
- App / web quản trị ◀── chat thời gian thực ── Firestore           └──▶ Cloudinary, VNPay, DeepSeek/OpenAI, SMTP
-```
 
-## Chức năng
+Caddy công khai kết thúc TLS. Nginx phục vụ tài nguyên tĩnh và chuyển yêu cầu PHP tới Laravel. Ứng dụng và trình duyệt không truy cập trực tiếp MariaDB. Chat thời gian thực dùng Firestore với danh tính do backend cấp và quyền được kiểm tra bằng Firestore Rules.
 
-### Khách hàng (ứng dụng di động)
+### Công nghệ và phiên bản
 
-- **Tài khoản:** đăng ký, đăng nhập bằng email/mật khẩu hoặc Google, quên mật khẩu bằng mã OTP gửi qua email, đổi mật khẩu, cập nhật hồ sơ và ảnh đại diện; màn hình giới thiệu ở lần mở đầu tiên.
-- **Mua sắm:** trang chủ có banner, danh mục, danh sách sản phẩm có lọc và sắp xếp (liên quan, mới nhất, giá, bán chạy, đánh giá), tìm kiếm có lịch sử tìm kiếm, chi tiết sản phẩm kèm đánh giá, sản phẩm yêu thích.
-- **Giỏ hàng và đặt hàng:** thêm/sửa số lượng, mua lại từ đơn đã hoàn tất, sổ địa chỉ với chọn vị trí trên bản đồ, phí giao tính theo khoảng cách, áp mã giảm giá, xem trước tổng tiền, thanh toán **COD** hoặc **VNPay**.
-- **Đơn hàng:** theo dõi trạng thái, hủy đơn khi còn được phép, xem mã OTP giao hàng và mã QR đơn hàng, xác nhận đã nhận hàng, gửi yêu cầu hỗ trợ theo đơn (hủy, hoàn tiền, khiếu nại, khác) và theo dõi kết quả xử lý.
-- **Đánh giá:** đánh giá sản phẩm đã mua, sửa đánh giá, báo cáo đánh giá không phù hợp.
-- **Cộng đồng:** đăng, sửa, xóa bài viết; thích, bình luận; báo cáo bài viết hoặc bình luận; bài mới hiển thị sau khi được kiểm duyệt.
-- **Khách hàng thân thiết:** hạng thành viên Đồng, Bạc, Vàng, Kim cương theo chi tiêu.
-- **Minigame:** Vòng quay may mắn và Đố vui nguyên liệu, phần thưởng là mã giảm giá cá nhân.
-- **Hỗ trợ:** chatbot AI tư vấn món ăn và sản phẩm, chat trực tiếp với cửa hàng (có gửi ảnh), thông báo trong ứng dụng và thông báo đẩy.
-
-### Shipper (ứng dụng di động)
-
-- Danh sách đơn được phân công, chi tiết đơn với địa chỉ và thông tin người nhận.
-- Nhận hàng tại cửa hàng, bắt đầu giao, mở đơn bằng cách quét mã QR.
-- Xác nhận giao thành công bằng mã OTP của khách, hoặc báo giao thất bại kèm lý do.
-- Hồ sơ cá nhân và cài đặt.
-
-### Quản trị viên – Admin (web quản trị)
-
-Toàn quyền vận hành cửa hàng:
-
-- **Tổng quan:** chỉ số trong ngày, doanh thu 7 ngày, đơn theo trạng thái, sản phẩm bán chạy 30 ngày, lô sắp hết hạn, danh sách việc cần xử lý.
-- **Đơn hàng:** lọc và tìm kiếm, chuyển trạng thái, phân công shipper, in phiếu đơn, xử lý hoàn tiền.
-- **Hàng hóa và kho:** sản phẩm (nhiều ảnh, ẩn/hiện, khôi phục), danh mục, lô hàng (nhập, khóa/mở khóa, điều chỉnh, xóa), lịch sử biến động kho. Tồn kho được giữ và xuất theo lô, ưu tiên lô hết hạn sớm (FEFO).
-- **Hỗ trợ khách hàng:** chat với khách, xử lý yêu cầu hỗ trợ và xác nhận hoàn tiền.
-- **Cộng đồng và đánh giá:** duyệt, từ chối, ẩn bài viết; xử lý báo cáo bài viết và báo cáo đánh giá.
-- **Khuyến mãi:** mã giảm giá, banner trang chủ, minigame (bật/tắt trò chơi, ngân sách, giải thưởng, câu hỏi, lịch sử lượt chơi).
-- **Hệ thống:** tài khoản người dùng (tạo, mời qua email, phân vai trò, khóa/mở khóa, xóa), cấu hình cửa hàng (vị trí, phí giao, ngưỡng miễn phí giao và các tham số vận hành), nhật ký thao tác.
-
-### Nhân viên – Staff (web quản trị)
-
-Vận hành hằng ngày trong phạm vi được phân quyền: tổng quan trong ngày, xử lý và phân công đơn, chat và yêu cầu hỗ trợ, xem sản phẩm, nhập lô hàng và xem lịch sử kho, kiểm duyệt bài cộng đồng và báo cáo bài viết. Các thao tác nhạy cảm (khóa hoặc điều chỉnh lô, xác nhận hoàn tiền, quản lý danh mục, khuyến mãi, tài khoản, cấu hình) chỉ dành cho Admin và được backend kiểm tra quyền.
-
-### Tính năng dùng chung
-
-- **Nhiều tài khoản trên một thiết bị:** lưu và chuyển nhanh giữa các tài khoản đã đăng nhập (mặc định bật).
-- **Giao diện Sáng/Tối:** ứng dụng di động có Sáng, Tối và Theo hệ thống; web quản trị có Sáng và Tối.
-- **Ngôn ngữ:** ứng dụng khách hàng hỗ trợ tiếng Việt và tiếng Anh; ứng dụng shipper và web quản trị dùng tiếng Việt.
-- **Hồ sơ cá nhân** cho Admin và Staff trên web quản trị, có ảnh đại diện.
-- **Bảo vệ tài khoản:** tài khoản bị khóa hoặc đổi vai trò bị chặn ngay ở API; quyền chat trên Firebase được đồng bộ theo.
-
-## Công nghệ
-
-| Thành phần | Công nghệ |
+| Thành phần | Cấu hình đã đối chiếu |
 |---|---|
-| Backend | Laravel 13 (PHP 8.4), Sanctum cho token API, kiến trúc Controller → Service → Model, Form Request, Gate, PHP Enum |
-| Web quản trị | Blade, CSS thuần (`public/css` và CSS trong view), JavaScript thuần (`public/js`); không cần bước build |
-| Cơ sở dữ liệu | MariaDB (driver `mariadb`); session, cache và hàng đợi dùng driver `database` |
-| Ứng dụng di động | Flutter, Riverpod, go_router, Dio; tổ chức theo tính năng, không dùng code generation |
-| Firebase | Auth bằng custom token do backend ký, Firestore cho chat, Cloud Messaging cho thông báo đẩy, Hosting cho trang mở mã QR và Android App Links |
-| Dịch vụ ngoài | Cloudinary (ảnh), MapTiler + OpenStreetMap (bản đồ), Google Sign-In, VNPay Sandbox, DeepSeek hoặc OpenAI (chatbot), SMTP (email) |
+| Android | Ứng dụng `1.0.0+1` theo [pubspec.yaml](gofoody_app/pubspec.yaml). [pubspec.lock](gofoody_app/pubspec.lock) yêu cầu Flutter ≥ 3.47.0 và Dart ≥ 3.13.5, < 4.0.0. Riverpod 3.4.3, go_router 18.1.0, Dio 5.11.1, WebView và lưu trữ an toàn trên thiết bị |
+| Backend | Laravel 13.46.0 và Sanctum 4.3.3 theo [composer.lock](gofoody_backend/composer.lock). Bản triển khai sử dụng PHP-FPM 8.4.28. Controller, Form Request, Service, Eloquent và enum tách phần tiếp nhận, kiểm tra và xử lý nghiệp vụ |
+| Quản trị | Blade, CSS và JavaScript trong Laravel. Trang quản trị không cần bước build giao diện riêng. Vite và Tailwind phục vụ trang chào |
+| Dữ liệu | MariaDB 12.3.4, một máy ghi. Session, cache và queue dùng database |
+| Hạ tầng | Ubuntu 24.04 LTS trên VPS, Docker Compose, Caddy 2, Nginx từ image `nginx:1.30-alpine`, systemd cho dịch vụ trên máy chủ và lịch backup |
+| Tích hợp | Google Sign-In, Firebase Auth, Firestore, FCM, Hosting cho QR và App Links, Cloudinary cho ảnh, MapTiler cho bản đồ, SMTP cho email, DeepSeek cho trợ lý AI với tùy chọn OpenAI |
+| Thanh toán | COD và VNPay Sandbox 2.1.0. Agent ngrok 3.39.14 trên VPS chuyển IPN đến proxy riêng |
 
-Vite và Tailwind chỉ phục vụ trang chào mặc định tại `/`, không phải thành phần của web quản trị.
+## VNPay Sandbox
 
-## Cấu trúc thư mục
+### Hai đường trả kết quả
 
-```
-GoFoody/
-├── README.md
-├── .gitignore                      Loại trừ bí mật, cấu hình thật, thư viện và file build
-├── .gitattributes
-├── .vscode/settings.json           Bỏ qua mẫu template của thư viện khi phân tích Dart
-├── compose.yaml, .dockerignore     Chạy backend bằng Docker
-├── docker/                         Dockerfile, cấu hình Nginx/PHP, mẫu biến môi trường
-│
-├── gofoody_backend/                Laravel: REST API /api/v1 và web quản trị /admin
-│   ├── app/
-│   │   ├── Console/Commands/       Lệnh artisan: tác vụ định kỳ, kiểm tra cấu hình dịch vụ
-│   │   ├── Enums/                  Trạng thái đơn, thanh toán, vai trò, hạng thành viên…
-│   │   ├── Exceptions/             Lỗi nghiệp vụ và định dạng lỗi API
-│   │   ├── Http/
-│   │   │   ├── Controllers/Api/V1/ API cho ứng dụng di động (khách hàng, shipper)
-│   │   │   ├── Controllers/Admin/  Web quản trị
-│   │   │   ├── Middleware/         Kiểm tra vai trò, trạng thái tài khoản, header bảo mật
-│   │   │   ├── Requests/           Kiểm tra dữ liệu đầu vào (Form Request)
-│   │   │   └── Resources/          Định dạng dữ liệu trả về
-│   │   ├── Jobs/                   Việc nền: thông báo đẩy đơn hàng
-│   │   ├── Mail/                   Email mã OTP và lời mời tài khoản
-│   │   ├── Models/                 Eloquent model
-│   │   ├── Providers/              Đăng ký dịch vụ, Gate phân quyền
-│   │   ├── Services/               Nghiệp vụ: Order, Inventory, Payment, Delivery, Coupon,
-│   │   │                           Minigame, Vip, Ai, Firebase, Media, Shipping, Report…
-│   │   └── Support/                Tiện ích: định dạng tiền, phản hồi API, mã QR đơn
-│   ├── bootstrap/app.php           Khai báo route, middleware, xử lý lỗi
-│   ├── config/
-│   │   ├── gofoody.php             Tham số nghiệp vụ của hệ thống
-│   │   ├── admin_nav.php           Menu web quản trị
-│   │   └── services.php            Cấu hình dịch vụ ngoài (đọc từ .env)
-│   ├── database/
-│   │   ├── migrations/             Lược đồ CSDL
-│   │   ├── seeders/                Dữ liệu khởi tạo: tài khoản mẫu, danh mục, sản phẩm, lô, cấu hình
-│   │   └── factories/
-│   ├── lang/vi, lang/en            Thông báo API, email, kiểm tra dữ liệu
-│   ├── public/
-│   │   ├── css/                    Stylesheet của web quản trị
-│   │   ├── js/                     JavaScript web quản trị: giao diện, chat, theme
-│   │   └── fonts/                  Font Be Vietnam Pro
-│   ├── resources/views/
-│   │   ├── admin/                  Giao diện quản trị: layout, dashboard, orders, products,
-│   │   │                           categories, batches, stock-movements, users, coupons, banners,
-│   │   │                           minigame, posts, post-reports, review-reports,
-│   │   │                           support-requests, settings, activity-logs, profile, chat
-│   │   ├── mail/                   Mẫu email
-│   │   ├── payments/               Trang kết quả trả về từ VNPay
-│   │   └── errors/                 Trang lỗi 403, 419, 429
-│   ├── routes/
-│   │   ├── api.php                 Endpoint /api/v1
-│   │   ├── web.php                 Web quản trị /admin
-│   │   └── console.php             Lịch chạy tác vụ định kỳ
-│   ├── storage/                    File sinh ra khi chạy (log, cache, upload tạm)
-│   ├── .env.example                Mẫu cấu hình, sao chép thành .env
-│   ├── composer.json, composer.lock
-│   ├── package.json, vite.config.js  Chỉ dùng cho trang chào /
-│   └── artisan
-│
-├── gofoody_app/                    Flutter: ứng dụng khách hàng và shipper (Android)
-│   ├── lib/
-│   │   ├── main.dart, app.dart     Khởi động ứng dụng
-│   │   ├── core/
-│   │   │   ├── config/             Đọc cấu hình build, khởi tạo Firebase
-│   │   │   ├── l10n/               Ngôn ngữ (vi, en)
-│   │   │   ├── network/            Dio client, chuẩn phản hồi và lỗi API
-│   │   │   ├── router/             go_router, khung điều hướng theo vai trò
-│   │   │   ├── session/            Phiên đăng nhập, nhiều tài khoản, danh tính Firebase
-│   │   │   ├── storage/            Lưu token an toàn
-│   │   │   ├── theme/              Theme Sáng/Tối
-│   │   │   ├── utils/              Định dạng tiền, UUID
-│   │   │   └── widgets/            Thành phần dùng chung, trạng thái tải/rỗng/lỗi
-│   │   └── features/               Mỗi tính năng gồm data/, application/, presentation/
-│   │       ├── onboarding/, auth/  Giới thiệu, đăng nhập, đăng ký, quên mật khẩu, quản lý tài khoản
-│   │       ├── home/, catalog/     Trang chủ, danh mục, sản phẩm, tìm kiếm, yêu thích
-│   │       ├── cart/, checkout/    Giỏ hàng, đặt hàng, thanh toán VNPay
-│   │       ├── address/            Sổ địa chỉ, chọn vị trí trên bản đồ
-│   │       ├── orders/, reviews/   Đơn hàng, mã QR/OTP, mua lại, đánh giá
-│   │       ├── community/          Bài viết cộng đồng
-│   │       ├── minigame/           Vòng quay, đố vui, phần thưởng
-│   │       ├── ai/                 Chatbot AI
-│   │       ├── support_chat/       Chat với cửa hàng
-│   │       ├── support_requests/   Yêu cầu hỗ trợ theo đơn
-│   │       ├── notifications/      Thông báo
-│   │       ├── me/, settings/      Hồ sơ, hạng thành viên, cài đặt
-│   │       └── shipper/            Màn hình dành cho shipper
-│   ├── assets/                     Logo, font, logo MapTiler
-│   ├── env/
-│   │   ├── dev.example.json        Mẫu cấu hình máy ảo Android
-│   │   ├── phone.example.json      Mẫu cấu hình điện thoại qua USB
-│   │   └── release.example.json    Mẫu cấu hình bản phát hành
-│   ├── android/
-│   │   ├── app/build.gradle.kts    Cấu hình build và ký ứng dụng
-│   │   ├── app/src/main/AndroidManifest.xml  Quyền, App Links, package vn.edu.tdmu.gofoody
-│   │   ├── app/src/main/res/       Icon, màn hình khởi động
-│   │   └── settings.gradle.kts, build.gradle.kts, gradle.properties
-│   ├── pubspec.yaml, pubspec.lock
-│   └── analysis_options.yaml
-│
-├── firebase/
-│   ├── firebase.json               Cấu hình deploy Firestore và Hosting
-│   ├── firestore.rules             Quyền truy cập chat
-│   ├── firestore.indexes.json
-│   ├── hosting/
-│   │   ├── o/index.html            Trang mở mã QR đơn hàng (/o/...)
-│   │   ├── assets/                 CSS và JavaScript của trang trên
-│   │   └── .well-known/assetlinks.json  Xác thực Android App Links
-│   └── package.json, package-lock.json  Firebase CLI
-│
-└── postman/
-    └── GoFoody.postman_collection.json  Bộ request mẫu cho API
-```
-
-File người dùng tự tạo khi cài đặt (không có sẵn và không được commit): `gofoody_backend/.env`, `gofoody_backend/storage/app/firebase/service-account.json`, `gofoody_app/env/dev.json`, `phone.json`, `release.json`, `gofoody_app/android/key.properties` cùng file keystore, và `firebase/.firebaserc`.
-
-## Yêu cầu hệ thống
-
-| Thành phần | Yêu cầu | Phiên bản đã kiểm thử |
+| Kênh | URL sử dụng trên Production | Vai trò |
 |---|---|---|
-| PHP | 8.4.1 – 8.5.x | 8.4 |
-| Composer | 2.x | 2.11 |
-| CSDL | MariaDB | MariaDB 12.3 LTS |
-| Node.js + npm | Bản LTS hiện hành (cho Firebase CLI) | Node 24 |
-| Flutter / Dart | Dart SDK ^3.13 | Flutter 3.47 |
-| JDK | Theo Android Gradle Plugin của Flutter | JDK 25 |
-| Android | Máy ảo hoặc điện thoại Android | Android 15 (API 35) |
+| Return | `https://gofoody.id.vn/api/v1/payments/vnpay/return` | Đưa người dùng về ứng dụng. WebView có thể chặn điều hướng này, đóng màn hình và để ứng dụng gọi `GET /api/v1/orders/{id}/payment-status` để cập nhật trạng thái |
+| IPN | `https://efficient-depict-chase.ngrok-free.dev/api/v1/payments/vnpay/ipn` | VNPay gửi kết quả trực tiếp đến backend qua endpoint ngrok đã đăng ký từ trước |
 
-PHP cần các extension `ctype`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `json`, `libxml`, `mbstring`, `openssl`, `pcre`, `session`, `sodium`, `tokenizer`, cùng `pdo_mysql` (MariaDB) và `curl` (gọi dịch vụ ngoài); nên bật `intl`. Kiểm tra máy hiện tại bằng `composer check-platform-reqs` trong `gofoody_backend`. MySQL và các phiên bản ngoài bảng trên chưa được kiểm thử.
+**Trạng thái thanh toán do backend xác nhận qua IPN.** Việc WebView quay lại ứng dụng hoặc IPN nhận HTTP 200 chưa đủ để kết luận đã thanh toán. Cần đối chiếu mã phản hồi nghiệp vụ, payment và đơn hàng.
 
-## 1. Cài đặt backend
+VNPay gửi IPN đến endpoint ngrok trong bảng trên. Địa chỉ IPN trên tên miền chính trong [mẫu cấu hình Production](deploy/env.prod.example) là giá trị tham khảo cho lệnh kiểm tra cấu hình. Thay đổi `VNPAY_IPN_URL` hoặc Return URL không cập nhật địa chỉ IPN đã đăng ký với VNPay.
 
-### Cấu hình môi trường
+### Cờ tạo thanh toán
 
-```powershell
-cd gofoody_backend
-composer install
-Copy-Item .env.example .env
-php artisan key:generate
-```
-
-`key:generate` chỉ chạy một lần khi tạo `.env` mới; chạy lại sẽ làm mất hiệu lực dữ liệu đã mã hóa và phiên đăng nhập.
-
-Mở `.env` và thay mọi giá trị dạng `{{TEN_BIEN}}`:
-
-| Nhóm | Biến | Ghi chú |
-|---|---|---|
-| Ứng dụng | `APP_URL`, `APP_ENV`, `APP_DEBUG` | Máy chủ thật: `APP_ENV=production`, `APP_DEBUG=false` |
-| CSDL | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | CSDL rỗng, bảng mã `utf8mb4` |
-| Dữ liệu mẫu | `SEED_DEFAULT_PASSWORD` | Mật khẩu chung cho tài khoản mẫu, tối thiểu 8 ký tự |
-| Mail | `MAIL_*` | Gửi mã OTP quên mật khẩu và lời mời tài khoản |
-| AI | `AI_PROVIDER`, `DEEPSEEK_*`, `OPENAI_*`, `AI_TIMEOUT_SECONDS` | Xem mục Chatbot AI |
-| Cloudinary | `CLOUDINARY_*` | Xem mục Cloudinary |
-| Google | `GOOGLE_CLIENT_ID` | Web client ID dùng xác minh đăng nhập Google |
-| Firebase | `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS`, `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `QR_BASE_URL` | Xem mục Firebase |
-| VNPay | `VNPAY_*` | Xem mục VNPay Sandbox |
-
-Sau mỗi lần sửa `.env`, chạy `php artisan config:clear`.
-
-### Cơ sở dữ liệu
-
-Tạo CSDL rỗng trên MariaDB (ví dụ `gofoody`, bảng mã `utf8mb4_unicode_ci`) và một tài khoản có quyền trên CSDL đó, khai báo vào `.env`. Sau đó, trên **CSDL mới**:
-
-```powershell
-php artisan migrate
-php artisan db:seed                         # tài khoản, danh mục, sản phẩm, lô hàng, cấu hình mẫu
-php artisan db:seed --class=MinigameSeeder  # (tùy chọn) câu hỏi minigame
-php artisan orders:auto-complete-activate   # bật tự hoàn thành đơn đã giao (chạy một lần)
-```
-
-- `db:seed` từ chối chạy khi `APP_ENV=production`, khi `SEED_DEFAULT_PASSWORD` trống hoặc còn placeholder, hoặc khi bảng `users` đã có dữ liệu.
-- Tài khoản mẫu có dạng `<login>@gofoody.test` (`admin`, `staff01`, `shipper01`, `customer01`…) với mật khẩu `SEED_DEFAULT_PASSWORD`. Đổi mật khẩu hoặc xóa trước khi dùng thật.
-- Các lệnh `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe` xóa toàn bộ dữ liệu: không dùng trên CSDL đang có dữ liệu. Sao lưu trước khi migrate trên máy chủ.
-
-### Chạy hệ thống
-
-Ba tiến trình chạy song song, mỗi tiến trình một cửa sổ terminal:
-
-```powershell
-php artisan serve --host=127.0.0.1 --port=8000   # API và web quản trị
-php artisan queue:work --tries=3                  # thông báo đẩy, đồng bộ Firebase, việc nền
-php artisan schedule:work                         # tác vụ định kỳ
-```
-
-- API: `http://127.0.0.1:8000/api/v1`
-- Web quản trị: `http://127.0.0.1:8000/admin/login`
-
-Chỉ chạy một bộ `serve`/`queue:work`/`schedule:work` cho mỗi CSDL. Trên máy chủ, dùng supervisor hoặc dịch vụ hệ thống cho `queue:work` và cron mỗi phút cho `php artisan schedule:run`.
-
-Tác vụ định kỳ: hủy đơn chờ thanh toán quá hạn, hết hạn lượt chơi minigame, đồng bộ bảo mật tài khoản (mỗi phút); tự hoàn thành đơn đã giao (5 phút); thử lại dọn dữ liệu tài khoản đã xóa (mỗi giờ); hết hạn lô hàng, dọn bản ghi cũ và token hết hạn (hằng ngày).
-
-### Lệnh kiểm tra cấu hình
-
-Các lệnh sau gọi dịch vụ thật nhưng không in khóa bí mật:
-
-```powershell
-php artisan firebase:check     # ký custom token, gọi Google Auth API
-php artisan cloudinary:check   # upload rồi xóa một ảnh 1x1
-php artisan vnpay:check        # kiểm cấu hình, URL return/IPN, tự ký và kiểm chữ ký
-```
-
-Chỉ dùng ở môi trường local: `vnpay:simulate-ipn` (giả lập IPN đã ký) và `order:staff` (chuyển trạng thái đơn).
-
-### Chứng chỉ SSL cho PHP
-
-Nếu các lệnh trên hoặc lời gọi Firebase, Cloudinary, AI báo lỗi "SSL certificate problem" (thường gặp với PHP trên Windows), tải gói chứng chỉ CA (`cacert.pem` từ curl.se), lưu ở một thư mục cố định rồi khai báo trong `php.ini`:
-
-```ini
-curl.cainfo = "<đường dẫn>/cacert.pem"
-openssl.cafile = "<đường dẫn>/cacert.pem"
-```
-
-Khởi động lại tiến trình PHP sau khi sửa. Không tắt kiểm tra chứng chỉ.
-
-### Trang chào (tùy chọn)
-
-Web quản trị không cần build. Trang `/` có sẵn kiểu dự phòng; muốn build asset Vite cho trang này thì chạy `npm install` và `npm run build` trong `gofoody_backend`.
-
-## 2. Ứng dụng Flutter
-
-### Cấu hình
-
-Sao chép file mẫu trong `gofoody_app/env/` thành file thật rồi điền giá trị:
-
-| File mẫu | Tạo thành | Dùng cho | `API_BASE_URL` |
+| Môi trường | `VNPAY_ENABLED` | `VNPAY_TXN_PREFIX` | Hành vi |
 |---|---|---|---|
-| `dev.example.json` | `dev.json` | Máy ảo Android | `http://10.0.2.2:8000/api/v1` |
-| `phone.example.json` | `phone.json` | Điện thoại thật qua cáp USB | `http://127.0.0.1:8000/api/v1` |
-| `release.example.json` | `release.json` | Bản phát hành | `https://<máy chủ>/api/v1` |
+| Mẫu triển khai | `false` | `PRD` | Tắt tạo mới khi chuẩn bị triển khai |
+| Production hiện tại | `true` | `PRD` | App, queue và scheduler cùng dùng cấu hình Sandbox đã kiểm tra |
+| Local | `false` | Để trống | Chặn tạo thanh toán VNPay. Không dùng merchant hoặc endpoint Production |
 
-Các khóa cần điền: `MAPTILER_KEY`, `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `GOOGLE_SERVER_CLIENT_ID`. `GOFOODY_ACCOUNT_SWITCHING` mặc định `true`; đặt `false` để tắt tính năng nhiều tài khoản.
+Tiền tố `PRD` phân biệt lượt thanh toán mới của hệ thống đã triển khai với dữ liệu cũ. Cổng thanh toán vẫn là **Sandbox**. Khi tắt tạo mới, backend tiếp tục xử lý callback hợp lệ của các lượt đã phát sinh.
 
-### Chạy trên máy ảo
+### Từ đặt hàng tới đối soát
+
+1. [OrderService](gofoody_backend/app/Services/Order/OrderService.php) kiểm tra điều kiện đặt hàng, tính lại báo giá và giữ hàng theo lô, ưu tiên lô hết hạn sớm (FEFO). Đơn VNPay bắt đầu ở `pending_payment`.
+2. [VnpayService](gofoody_backend/app/Services/Payment/VnpayService.php) kiểm tra cờ, merchant, phiên bản và URL. Mỗi lượt có reference gồm tiền tố, mã đơn và số lần thử. Số tiền gửi VNPay bằng số tiền VND nhân 100.
+3. Khi có IPN, Laravel kiểm tra chữ ký HMAC-SHA512, merchant, reference, số tiền, mã giao dịch và cặp mã kết quả. Với đơn đang chờ hợp lệ, kết quả thành công chuyển thanh toán thành `paid`, đơn sang `pending_confirmation` và chốt lượng hàng đã giữ.
+4. Khi callback khớp với kết quả đã ghi nhận, backend trả `02` mà không bán hàng lần nữa. Đối với giao dịch thành công, backend dùng `GET_LOCK` theo mã giao dịch, kiểm tra quyền giữ khóa trên cùng kết nối MariaDB và kết hợp với giao dịch cơ sở dữ liệu cùng khóa dòng để ngăn hai đơn cùng ghi nhận một mã. Phạm vi đã kiểm thử là **một máy ghi** với các luồng cùng tuân thủ cơ chế khóa.
+5. Callback có chữ ký và merchant hợp lệ nhưng dữ liệu xung đột, không rõ kết quả hoặc thuộc reference cũ chưa xử lý được có thể được cách ly để đối soát. Trường hợp tiền về muộn sau khi đơn không còn chờ thanh toán cần được xử lý riêng.
+
+Xem [mã phản hồi IPN](gofoody_backend/app/Enums/VnpayIpnResult.php). Ví dụ, `00` xác nhận xử lý thành công, `97` báo chữ ký không hợp lệ và `99` cần điều tra. Không sửa trạng thái trực tiếp trong cơ sở dữ liệu để xử lý chênh lệch.
+
+## Triển khai và vận hành
+
+Trên VPS, queue và scheduler chạy cùng ứng dụng Laravel. Kênh IPN hoạt động độc lập với máy phát triển. Xem [hướng dẫn triển khai chi tiết](deploy/README.md) để biết cách bố trí máy chủ, cấu hình, vận hành, bảo trì và phục hồi hệ thống.
+
+### Dịch vụ trên VPS
+
+Docker Compose dùng [cấu hình nền](compose.yaml), [cấu hình Production](deploy/compose.prod.yaml) và [cấu hình log Nginx](deploy/compose.vnpay-logging.yaml) theo thứ tự, với profile `cutover`. Các tệp bổ sung được bố trí như hướng dẫn trong `deploy/`.
+
+| Dịch vụ | Trách nhiệm |
+|---|---|
+| `web` | Nginx chỉ được công bố trên loopback của VPS, nhận lưu lượng từ Caddy, chuyển PHP tới `app` |
+| `app` | PHP-FPM chạy Laravel, cung cấp REST API và web quản trị |
+| `queue` | Chạy `queue:work` để xử lý việc nền như thông báo đẩy, email và đồng bộ quyền Firebase |
+| `scheduler` | Chạy một tiến trình `schedule:work` cho một cơ sở dữ liệu |
+| `db` | MariaDB trên mạng nội bộ Docker, dữ liệu nằm trên volume riêng |
+
+Ba dịch vụ PHP dùng chung image ứng dụng và volume `storage`. [Entrypoint](docker/entrypoint.sh) tạo cache cấu hình và route lúc khởi động. Khi thay đổi cấu hình đã được duyệt, phải kiểm tra giá trị có hiệu lực trên cả ba tiến trình. Chỉ sửa file môi trường chưa làm thay đổi cấu hình đã nạp.
+
+[Lịch Laravel](gofoody_backend/routes/console.php) dùng múi giờ mặc định `Asia/Ho_Chi_Minh`.
+
+| Chu kỳ | Tác vụ |
+|---|---|
+| Mỗi phút | Giải phóng đơn chờ thanh toán hết hạn, kết thúc lượt minigame quá hạn, đồng bộ bảo mật tài khoản |
+| Mỗi 5 phút | Tự hoàn thành đơn đã giao đủ điều kiện kể từ mốc kích hoạt |
+| Mỗi giờ | Thử lại việc dọn dữ liệu tài khoản đã xóa |
+| Hằng ngày | 00:05 xử lý lô hết hạn, 03:00 dọn bản ghi theo chính sách model, 03:10 dọn token Sanctum hết hạn |
+
+### HTTPS và kênh IPN
+
+[Caddy công khai](deploy/Caddyfile) phục vụ HTTPS trên domain chính. [Agent ngrok](deploy/gofoody-ngrok.service) chuyển yêu cầu từ endpoint đã đăng ký với VNPay đến [proxy IPN](deploy/gofoody-vnpay-proxy.service) chạy trên `127.0.0.1:9181`. [Quy tắc proxy](deploy/Caddyfile.vnpay-ipn) chỉ chấp nhận đúng host, phương thức GET, đường dẫn IPN và query không rỗng. Proxy giữ query, thiết lập lại các header chuyển tiếp và đưa request vào Nginx. Các đường dẫn quản trị, API khác và Return không đi qua kênh này.
+
+Hai dịch vụ systemd được bật khi khởi động máy, có điều kiện kích hoạt và chính sách `Restart=on-failure` với giới hạn thử lại. Agent tắt inspection và pooling. **Chỉ chạy một agent cho endpoint này trên VPS.** Không mở lại tunnel cùng tên trên máy phát triển.
+
+### Kiểm tra sau triển khai
+
+- Kiểm tra HTTPS, trang chủ, `/up`, `/api/v1/categories` và phản hồi yêu cầu đăng nhập ở API được bảo vệ.
+- Kiểm tra health của DB, PHP-FPM, web, trạng thái worker, scheduler, số lần khởi động lại, job lỗi, bộ nhớ, dung lượng đĩa và inode.
+- Kiểm tra riêng agent, proxy và phản hồi IPN. Một dịch vụ ở trạng thái `active` chưa bảo đảm thông suốt từ VNPay tới Laravel.
+- Khi có sai lệch thanh toán, tạm dừng tạo mới theo quy trình vận hành, giữ đường nhận callback và đối chiếu các giao dịch đang chờ trước khi quyết định phục hồi.
+
+## Bảo mật, sao lưu và khôi phục
+
+### Phân quyền và dữ liệu nhạy cảm
+
+- Laravel kiểm tra phiên hoặc token Sanctum, trạng thái tài khoản, vai trò và quyền trên từng tài nguyên. Backend tính tiền và quyết định các chuyển trạng thái hợp lệ.
+- Quyền chat Firebase đồng bộ qua queue. Khi có lỗi, `accounts:security-sync` thử lại mỗi phút. Phiên chat đã cấp có thể còn hiệu lực trong thời gian chờ đồng bộ.
+- Giữ `APP_DEBUG=false` trên Production. Không đưa mật khẩu, thông tin merchant, khóa ký Android, service account, token, bản sao dữ liệu, log hoặc file môi trường thật vào Git. Mọi giá trị nhúng vào APK đều có thể bị trích xuất.
+- [Access log Nginx](deploy/nginx-vnpay-logging.conf) chỉ ghi các trường đã chọn như nhóm route, phương thức, mã HTTP, thời gian và ID yêu cầu. Không sao chép query thanh toán, OTP hay thông tin khách hàng vào tài liệu hoặc báo lỗi công khai.
+
+### Sao lưu và phục hồi
+
+| Lớp bảo vệ | Phạm vi |
+|---|---|
+| Backup DB trên VPS | [Timer systemd](deploy/gofoody-backup.timer) lúc 02:30 giờ Việt Nam, độc lập với scheduler Laravel. [Script backup](deploy/backup.sh) tạo dump nhất quán cho InnoDB, nén, mã hóa GPG bằng khóa công khai và kiểm tra SHA-256. Giữ 7 bản ngày và 4 mốc Chủ nhật bằng liên kết cứng trên cùng hệ thống tệp |
+| Cấu hình phục hồi | Sao lưu mã hóa riêng khi cấu hình thay đổi. Bộ sao lưu sau triển khai bao gồm cấu hình ứng dụng, Compose, Nginx, Caddy, ngrok, proxy IPN và systemd. Giữ khóa giải mã ngoài VPS và bảo vệ riêng bản xuất khóa |
+| Ngoài VPS | Tải thủ công các bản mã hóa và checksum lên Google Drive giới hạn quyền. Đã tải lại và đối chiếu hash. Chưa tự động đồng bộ offsite |
+| Đối soát | Journal nằm trên volume dùng chung, trong vùng lưu trữ riêng của Laravel. Theo dõi lỗi ghi, callback cách ly, mã `99` và dung lượng. Khi phát sinh journal, sao lưu riêng dưới khóa đọc chung, mã hóa và kiểm tra bản ngoài VPS |
+
+Trước khi phục hồi, kiểm tra checksum, giải mã trong môi trường kiểm soát và thử khôi phục vào cơ sở dữ liệu **cô lập**. Đối chiếu schema, migration, ràng buộc, số dòng và dữ liệu phát sinh sau mốc backup. Giữ đúng khóa ứng dụng tương ứng với dữ liệu mã hóa. Không khởi tạo lại khóa, chạy seed hoặc ghi đè DB đang phục vụ.
+
+## Phạm vi nghiệm thu
+
+| Hạng mục | Kết quả nghiệm thu ngày 15/12/2026 |
+|---|---|
+| Triển khai và vận hành Production | Môi trường Local được tách riêng. Bản đã kiểm thử chạy trên VPS với VNPay Sandbox và kênh nhận IPN qua ngrok |
+| Customer | Đã đối chiếu luồng thanh toán VNPay Sandbox từ APK đến khi backend nhận IPN và cập nhật đơn. Số tiền, trạng thái thanh toán, đơn hàng và tồn kho nhất quán. Đơn thử không dùng mã giảm giá |
+| Admin và Staff | Kiểm tra giao diện trên cùng đơn VNPay thành công |
+| COD | Đã kiểm tra thành công bước xem trước đơn hàng tại Checkout. Chưa nghiệm thu toàn bộ quy trình COD trên phiên bản Production hiện tại |
+| Sao lưu và khôi phục | Đã thử khôi phục bộ sao lưu ban đầu trên MariaDB cô lập. Đã kiểm tra cả hai bộ sao lưu ngoài VPS trước và sau triển khai. Bộ sau triển khai giải mã thành công, đọc được 55 bảng và 25 mục cấu hình. Cả 24 mã SHA-256 trong gói cấu hình đều khớp |
+
+**Giới hạn kỹ thuật và vận hành**
+
+- Phạm vi nghiệm thu thanh toán VNPay chỉ bao gồm Sandbox. Thanh toán tiền thật chưa được nghiệm thu. Chưa kiểm chứng đầy đủ các tình huống hoàn tiền hoặc tiền về muộn.
+- Một số giao dịch trước đây vẫn cần đối soát với nhà cung cấp. Truy vấn QueryDR từng trả HTTP 403. Việc cách ly callback để đối soát không xác nhận kết quả giao dịch phía nhà cung cấp.
+- Backend kiểm tra chữ ký lúc nhận IPN và không giữ chữ ký gốc trong dữ liệu phản hồi đã lưu. Vì vậy không thể kiểm lại HMAC độc lập từ bản ghi đó.
+- Kiểm thử đồng thời chưa bao phủ nhiều máy ghi, chuyển đổi máy chủ khi gặp sự cố hoặc mất kết nối khi chưa rõ kết quả commit.
+- Chưa thử khôi phục toàn bộ hệ thống từ bộ sao lưu sau triển khai. Chưa có nhật ký đối soát (journal) thực tế để kiểm tra khôi phục. Việc giám sát và sao lưu nhật ký này vẫn thực hiện thủ công.
+
+## Kho mã nguồn
+
+| Repository | Mục đích |
+|---|---|
+| [DoAn-Shop/Gofoody_Pass](https://github.com/DoAn-Shop/Gofoody_Pass) | Release, chứa mã ứng dụng, backend và tài liệu triển khai tương ứng bản nghiệm thu |
+| [DoAn-Shop/Gofoody](https://github.com/DoAn-Shop/Gofoody) | Development, dùng để phát triển và kiểm thử cục bộ. Các thay đổi và cấu hình phát hành được quản lý riêng |
+
+### Cấu trúc chính của Release
+
+```text
+.
+├── README.md
+├── .dockerignore
+├── compose.yaml                 # Nền cho Compose, mặc định dùng cục bộ
+├── docker/                      # Dockerfile, entrypoint, Nginx, PHP và mẫu app.env
+├── deploy/                      # Tài liệu vận hành và cấu hình Production
+│   ├── README.md
+│   ├── compose.prod.yaml
+│   ├── compose.vnpay-logging.yaml
+│   ├── env.prod.example
+│   ├── Caddyfile, Caddyfile.maintenance, Caddyfile.vnpay-ipn
+│   ├── realip.conf, fastcgi_params, nginx-*.conf
+│   ├── ngrok.vnpay.example.yml, gofoody-ngrok.service
+│   ├── gofoody-vnpay-proxy.service
+│   └── backup.sh, gofoody-backup.service, gofoody-backup.timer
+├── gofoody_backend/
+│   ├── app/
+│   │   ├── Console/Commands/    # Artisan và tác vụ vận hành
+│   │   ├── Http/                # Controllers, Middleware, Requests, Resources
+│   │   ├── Services/            # Đơn, kho, thanh toán, vận chuyển và tích hợp
+│   │   ├── Models/, Enums/, Exceptions/, Support/
+│   │   └── Jobs/, Mail/, Providers/
+│   ├── bootstrap/, config/, lang/
+│   ├── database/                # Migrations, factories và seeders
+│   ├── public/                  # CSS, JavaScript và font
+│   ├── resources/views/         # Blade cho quản trị và trang chào
+│   ├── routes/                  # api.php, web.php, console.php
+│   └── artisan, composer.json, composer.lock
+├── gofoody_app/
+│   ├── android/                 # Gradle, manifest, quyền và App Links
+│   ├── assets/, env/            # Tài nguyên và mẫu cấu hình build
+│   ├── lib/
+│   │   ├── main.dart, app.dart
+│   │   ├── core/                # Cấu hình, mạng, phiên, router, ngôn ngữ và theme
+│   │   └── features/            # Tài khoản, mua hàng, giao hàng, chat và cộng đồng
+│   └── pubspec.yaml, pubspec.lock
+├── firebase/
+│   ├── firebase.json, firestore.rules, firestore.indexes.json
+│   ├── hosting/                 # Trang mở đơn và xác minh Android App Links
+│   └── package.json, package-lock.json
+└── postman/
+    └── GoFoody.postman_collection.json
+```
+
+Các điểm bắt đầu khi đọc mã là [API di động](gofoody_backend/routes/api.php), [route web](gofoody_backend/routes/web.php), [dịch vụ nghiệp vụ](gofoody_backend/app/Services), [tính năng Flutter](gofoody_app/lib/features) và [quyền truy cập Firestore](firebase/firestore.rules).
+
+## Phát triển và kiểm thử cục bộ
+
+> [!WARNING]
+> Các bước còn lại dành cho người phát triển trên **bản sao riêng và DB thử nghiệm mới**. Không chạy trên VPS hiện hữu hoặc kết nối tới dữ liệu, merchant, Firebase hay SMTP của Production. Nếu cấu hình Local còn dùng chung thông tin tích hợp với Production, hãy tách riêng các cấu hình đó trước khi khởi động.
+
+Ví dụ dùng PowerShell từ thư mục gốc của bản sao Release. Chọn **một** trong hai cách chạy backend. Mở terminal mới tại thư mục gốc khi chuyển sang phần Flutter hoặc Firebase.
+
+| | PHP trực tiếp | Docker Compose cục bộ |
+|---|---|---|
+| Yêu cầu | PHP 8.4 từ 8.4.1, Composer 2, MariaDB | Docker Engine và Compose v2 trở lên, Linux containers |
+| Cấu hình riêng | `gofoody_backend/.env` | `docker/app.env` |
+| API | `http://127.0.0.1:8000/api/v1` | `http://127.0.0.1:8080/api/v1` |
+| Web quản trị | `http://127.0.0.1:8000/admin/login` | `http://localhost:8080/admin/login` |
+
+### Cách 1 · PHP và MariaDB
+
+Cài PHP với `pdo_mysql`, `curl`, `mbstring`, `openssl`, `sodium`, `intl` và các extension theo Composer. Kiểm tra phiên bản PHP CLI và yêu cầu từ lockfile trước khi tiếp tục.
 
 ```powershell
-cd gofoody_app
+Set-Location gofoody_backend
+if (Test-Path .env) { throw "Đã có .env. Kiểm tra cấu hình hiện hữu trước khi tiếp tục." }
+Copy-Item .env.example .env
+composer install
+composer check-platform-reqs
+```
+
+1. Tạo DB rỗng trên MariaDB với `utf8mb4` và tài khoản chỉ có quyền trên DB thử nghiệm đó.
+2. Dùng [mẫu Laravel](gofoody_backend/.env.example), thay placeholder `{{...}}` của các dịch vụ sử dụng. Đặt `APP_ENV=local`, `APP_URL=http://127.0.0.1:8000`, `DB_CONNECTION=mariadb`. Kiểm tra `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` và `DB_PASSWORD`. Đặt rõ `VNPAY_ENABLED=false`. Để trống thông tin merchant.
+3. Giữ session, queue và cache dùng database. Nếu cần dữ liệu mẫu, đặt `SEED_DEFAULT_PASSWORD` riêng cho môi trường thử, ít nhất 8 ký tự.
+
+Chỉ với cấu hình mới, tạo khóa một lần và khởi tạo schema.
+
+```powershell
+php artisan config:clear
+php artisan key:generate
+php artisan migrate
+```
+
+Tùy chọn cho DB thử nghiệm mới, chạy từng lệnh theo nhu cầu.
+
+```powershell
+php artisan db:seed
+php artisan db:seed --class=MinigameSeeder
+php artisan orders:auto-complete-activate
+```
+
+[DatabaseSeeder](gofoody_backend/database/seeders/DatabaseSeeder.php) tạo tài khoản, địa chỉ, danh mục, đơn vị tính, cấu hình, sản phẩm và lô. Lệnh từ chối môi trường Production, mật khẩu mẫu chưa hợp lệ hoặc bảng người dùng đã có dữ liệu. Tài khoản mẫu có dạng `<login>@gofoody.test`, xem [UserSeeder](gofoody_backend/database/seeders/UserSeeder.php). Lệnh cuối ghi mốc tự hoàn thành đơn đã giao, chạy lại không dời mốc.
+
+Mở ba terminal trong `gofoody_backend`, mỗi terminal chạy một dòng.
+
+```powershell
+php artisan serve --host=127.0.0.1 --port=8000
+php artisan queue:work --tries=3
+php artisan schedule:work
+```
+
+Sau khi sửa cấu hình Local, chạy `php artisan config:clear` và khởi động lại các tiến trình Local liên quan. Nếu PHP trên Windows báo lỗi chứng chỉ, kiểm tra `php --ini`, cấu hình `curl.cainfo` và `openssl.cafile` trỏ đến gói CA tin cậy. Giữ kiểm tra TLS. Nếu muốn biên dịch tài nguyên trang chào, chạy `npm install` rồi `npm run build` trong backend.
+
+### Cách 2 · Docker Compose trên máy phát triển
+
+Dùng [mẫu Docker](docker/app.env.example) trên máy có Docker Desktop hoặc Docker Engine. Các lệnh dưới đây sử dụng tên project riêng `gofoody-dev` để tách volume khỏi stack Release. Dùng cùng tên project cho toàn bộ vòng đời môi trường này. Tên image trong Compose vẫn cố định, vì vậy hãy dùng Docker context phát triển riêng nếu máy đang giữ image phát hành.
+
+```powershell
+if (Test-Path docker/app.env) { throw "Đã có docker/app.env. Không ghi đè." }
+Copy-Item docker/app.env.example docker/app.env
+```
+
+**Mẫu Docker đặt sẵn `APP_ENV=production`.** Đổi thành `local` trong bản sao trước khi chạy. Đặt `VNPAY_ENABLED=false`, tên DB, tài khoản, mật khẩu thử nghiệm và `APP_URL` đúng cổng. Nếu dùng Firebase, `FIREBASE_CREDENTIALS_FILE` trỏ đến service account riêng của dự án thử nghiệm.
+
+```powershell
+docker compose -p gofoody-dev --env-file docker/app.env build
+docker compose -p gofoody-dev --env-file docker/app.env run --rm --no-deps --entrypoint php app artisan key:generate --show
+```
+
+Trong terminal riêng tư, lưu khóa mới vào `APP_KEY` của `docker/app.env` cho DB mới. Không chia sẻ đầu ra. Sau đó khởi tạo và chạy dịch vụ.
+
+```powershell
+docker compose -p gofoody-dev --env-file docker/app.env run --rm app php artisan migrate
+# Tùy chọn sau khi đã đặt SEED_DEFAULT_PASSWORD cho DB thử nghiệm rỗng
+docker compose -p gofoody-dev --env-file docker/app.env run --rm app php artisan db:seed
+docker compose -p gofoody-dev --env-file docker/app.env up -d
+docker compose -p gofoody-dev --env-file docker/app.env ps
+```
+
+- Chạy các lệnh Artisan tùy chọn khác bằng `docker compose -p gofoody-dev --env-file docker/app.env exec app php artisan <lệnh>`.
+- Theo dõi bằng `docker compose -p gofoody-dev --env-file docker/app.env logs -f app queue scheduler web`. Không chia sẻ log chưa lọc.
+- Khi thay đổi source, build lại image Local trước khi chạy lại `up -d`. Khi đổi cổng, cập nhật cả `HTTP_PORT`, `APP_URL` và cấu hình Flutter.
+- Dừng bằng `docker compose -p gofoody-dev --env-file docker/app.env down` để giữ volume. Tài khoản MariaDB ban đầu được khởi tạo khi tạo volume DB. Đổi biến khởi tạo không tự đổi mật khẩu trong DB đã có.
+
+### Chạy Flutter cho Android
+
+Cài Flutter và Dart phù hợp lockfile, Android SDK và JDK tương thích với Gradle. Cấu hình Android sử dụng mức tương thích Java 17. Chạy `flutter doctor` để kiểm tra môi trường. Các mẫu trong [env](gofoody_app/env) dành cho các đích sau.
+
+| Mẫu → bản cục bộ | `API_BASE_URL` với PHP trực tiếp |
+|---|---|
+| `dev.example.json` → `dev.json` | `http://10.0.2.2:8000/api/v1` trên Android Emulator |
+| `phone.example.json` → `phone.json` | `http://127.0.0.1:8000/api/v1` trên điện thoại kết nối USB |
+| `release.example.json` → `release.json` | `https://gofoody.id.vn/api/v1` cho bản phát hành được phép |
+
+Sao chép mẫu tương ứng nếu chưa có cấu hình riêng, ví dụ `Copy-Item env/dev.example.json env/dev.json` trong `gofoody_app`. Điền các biến tích hợp trước khi chạy. Với Docker Local, thay `8000` bằng `8080` trong URL và lệnh chuyển tiếp cổng.
+
+```powershell
+Set-Location gofoody_app
 flutter pub get
 flutter run --dart-define-from-file=env/dev.json
 ```
 
-### Chạy trên điện thoại qua USB
-
-Bật USB debugging, cắm cáp, rồi chuyển cổng 8000 của điện thoại về máy tính:
+Nếu dùng điện thoại thật để phát triển, bật USB debugging tạm thời và chạy các lệnh sau trong `gofoody_app` thay cho lệnh chạy máy ảo.
 
 ```powershell
 adb devices
 adb reverse tcp:8000 tcp:8000
 flutter run --dart-define-from-file=env/phone.json
+adb reverse --remove tcp:8000
 ```
 
-`adb reverse` mất khi rút cáp hoặc khởi động lại adb; chạy lại lệnh khi cần. Bản debug cho phép HTTP; bản release chỉ dùng HTTPS.
+Sau khi kết thúc phiên debug, gỡ chuyển tiếp cổng và tắt USB debugging. Biến `GOFOODY_ACCOUNT_SWITCHING` mặc định là `true`. Có thể đặt thành `false` khi build để tắt chuyển tài khoản.
 
-### Release APK
+### Kiểm tra REST API
 
-1. Tạo keystore ký ứng dụng (lưu ngoài thư mục mã nguồn) và file `gofoody_app/android/key.properties`:
+Import [collection Postman](postman/GoFoody.postman_collection.json), đặt `base_url` theo API Local và điền `login`, `demo_password` ở giá trị cục bộ. Đăng nhập để lấy token dùng cho các request tiếp theo. Không xuất collection kèm token hoặc mật khẩu. Web quản trị dùng phiên đăng nhập web riêng.
 
-   ```properties
-   storePassword={{STORE_PASSWORD}}
-   keyPassword={{KEY_PASSWORD}}
-   keyAlias={{KEY_ALIAS}}
-   storeFile={{DUONG_DAN_FILE_JKS}}
-   ```
+## Cấu hình tích hợp
 
-   `storeFile` là đường dẫn tuyệt đối, hoặc tương đối tính từ `gofoody_app/android/app`. Thiếu `key.properties` thì build release dừng kèm thông báo; ứng dụng không bao giờ được ký bằng khóa debug.
-2. Điền `env/release.json` với địa chỉ API HTTPS.
-3. Build:
+Các biến backend nằm trong cấu hình riêng của môi trường. Flutter đọc biến khi build. Dùng dự án thử nghiệm riêng cho Local, kể cả khi tài khoản thử có cùng ID với dữ liệu trên VPS.
 
-   ```powershell
-   flutter build apk --release --dart-define-from-file=env/release.json
-   ```
+### Firebase, chat và liên kết đơn hàng
 
-   Kết quả: `build/app/outputs/flutter-apk/app-release.apk`.
+1. Tạo dự án Firebase thử nghiệm, khai báo ứng dụng Android `vn.edu.tdmu.gofoody` và dấu vân tay SHA-1, SHA-256 của khóa ký dùng cho bản thử. Cấu hình Authentication, Firestore, Cloud Messaging và Hosting.
+2. Backend dùng `FIREBASE_PROJECT_ID`, `FIREBASE_CREDENTIALS` và các biến `FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`. Service account chỉ dành cho backend. Laravel cấp custom token để client kết nối Firebase.
+3. Flutter cần `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID` và `FIREBASE_PROJECT_ID`. Kiểm tra các giá trị cùng thuộc dự án thử nghiệm.
+4. Đối chiếu `QR_BASE_URL`, host trong [AndroidManifest.xml](gofoody_app/android/app/src/main/AndroidManifest.xml), [assetlinks.json](firebase/hosting/.well-known/assetlinks.json) và trang [mở đơn](firebase/hosting/o/index.html). Khi dùng host hoặc khóa ký khác, cấu hình lại App Links tương ứng.
+5. Dùng Node.js và npm tương thích với [Firebase CLI của dự án](firebase/package.json). Chỉ triển khai Rules, indexes và Hosting lên **dự án thử nghiệm của bạn** sau khi kiểm tra đúng project ID và các quy tắc ảnh chat.
 
-Luôn ký bằng **cùng một khóa** cho mọi bản phát hành: Android chỉ cho cập nhật ứng dụng đã cài khi chữ ký trùng, và Android App Links chỉ hoạt động khi SHA-256 của khóa ký có trong `firebase/hosting/.well-known/assetlinks.json`. Xem SHA của khóa bằng `.\gradlew signingReport` trong `gofoody_app/android`. Mất khóa ký đồng nghĩa không thể cập nhật bản đã phát hành.
+```powershell
+Set-Location firebase
+npm ci
+npx firebase login
+npx firebase use --add
+npx firebase use
+# Chỉ chạy sau khi đã xác nhận đúng dự án thử nghiệm
+npx firebase deploy --only "firestore:rules,firestore:indexes,hosting"
+```
 
-## 3. Firebase
+### Đăng nhập Google và bản đồ
 
-1. Tạo dự án Firebase, thêm ứng dụng Android với package `vn.edu.tdmu.gofoody`, khai báo SHA-1 và SHA-256 của khóa debug và khóa release.
-2. Bật Firestore, Authentication và Cloud Messaging.
-3. **Service account cho backend:** tạo khóa tại Project settings → Service accounts, lưu thành `gofoody_backend/storage/app/firebase/service-account.json` (khớp `FIREBASE_CREDENTIALS`). Thư mục này đã được `.gitignore` loại trừ.
-4. Điền cấu hình công khai vào `.env` backend (`FIREBASE_WEB_API_KEY`, `FIREBASE_WEB_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`) và vào `env/*.json` của ứng dụng.
-5. Deploy Rules, indexes và Hosting:
+- **Google Sign-In** — Tạo OAuth client Android theo tên gói và SHA-1 của khóa ký. Web client ID trong cùng dự án dùng cho `GOOGLE_CLIENT_ID` ở backend và `GOOGLE_SERVER_CLIENT_ID` trong Flutter. Laravel kiểm tra danh tính trước khi cấp phiên ứng dụng.
+- **MapTiler** — Đặt `MAPTILER_KEY` trong cấu hình Flutter, giới hạn quyền sử dụng khóa theo ứng dụng và giữ thông tin ghi công MapTiler, OpenStreetMap trên bản đồ. Dùng màn hình địa chỉ để chọn vị trí giao hàng.
 
-   ```powershell
-   cd firebase
-   npm install
-   npx firebase login
-   npx firebase use --add          # chọn dự án, tạo .firebaserc cục bộ
-   npx firebase deploy --only firestore:rules,firestore:indexes,hosting
-   ```
+### Ảnh, AI và email
 
-6. **Android App Links:** khi dùng dự án Firebase hoặc khóa ký khác, cập nhật SHA-256 trong `firebase/hosting/.well-known/assetlinks.json`, host `*.web.app` trong `gofoody_app/android/app/src/main/AndroidManifest.xml` và `QR_BASE_URL` trong `.env`.
-
-## 4. Google Sign-In
-
-Trong Google Cloud Console của cùng dự án Firebase:
-
-- Tạo OAuth client **Web**: client ID này dùng cho `GOOGLE_CLIENT_ID` (backend) và `GOOGLE_SERVER_CLIENT_ID` (ứng dụng).
-- Tạo OAuth client **Android** với package `vn.edu.tdmu.gofoody` và SHA-1 của từng khóa ký (debug, release).
-
-## 5. MapTiler
-
-Tạo key tại MapTiler Cloud, giới hạn key cho ứng dụng Android, điền `MAPTILER_KEY` trong `env/*.json`. Gói Free yêu cầu hiển thị logo MapTiler (ứng dụng đã hiển thị sẵn).
-
-## 6. Cloudinary
-
-Điền `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER` trong `.env` backend. Ảnh được upload qua backend; ứng dụng không giữ secret. Kiểm tra bằng `php artisan cloudinary:check`.
-
-Firestore Rules chỉ chấp nhận ảnh chat có URL thuộc đúng cloud và thư mục đã khai báo (hàm `chatCloud()` và `chatRoot()` trong `firebase/firestore.rules`). Khi dùng tài khoản Cloudinary khác, sửa hai hàm này cho khớp `CLOUDINARY_CLOUD_NAME` và `CLOUDINARY_FOLDER`, rồi deploy lại Rules.
-
-## 7. VNPay Sandbox
-
-1. Đăng ký merchant sandbox VNPay để có `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET`.
-2. `VNPAY_URL` mặc định trỏ tới cổng sandbox; `VNPAY_VERSION=2.1.0`.
-3. `VNPAY_RETURN_URL` và `VNPAY_IPN_URL` phải là địa chỉ HTTPS công khai trỏ về backend:
-   - Return: `https://<host>/api/v1/payments/vnpay/return`
-   - IPN: `https://<host>/api/v1/payments/vnpay/ipn`
-
-   Khi chạy trên máy cá nhân, dùng một đường hầm HTTPS (ví dụ Cloudflare Tunnel `cloudflared`) tới `127.0.0.1:8000` và khai báo URL IPN trong trang quản trị merchant sandbox.
-4. Kiểm tra bằng `php artisan vnpay:check`.
-
-Trạng thái thanh toán chỉ được cập nhật qua IPN có chữ ký hợp lệ; số tiền do backend tính, không dựa vào dữ liệu ứng dụng gửi lên.
-
-## 8. Chatbot AI
-
-Đặt `AI_PROVIDER=deepseek` (mặc định) hoặc `openai`, kèm `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL` hoặc `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`, và `AI_TIMEOUT_SECONDS`. Ứng dụng chỉ gọi backend; khóa AI không bao giờ xuống thiết bị.
-
-## 9. Email
-
-Khai báo máy chủ SMTP trong các biến `MAIL_*` của `.env` (`MAIL_MAILER=smtp`, host, cổng, tài khoản, địa chỉ gửi). Email dùng để gửi mã OTP quên mật khẩu và lời mời kích hoạt tài khoản do Admin tạo. Khi chưa có SMTP, có thể đặt `MAIL_MAILER=log` để email chỉ được ghi vào log.
-
-## 10. Postman
-
-Mở Postman Desktop → **Import** → chọn `postman/GoFoody.postman_collection.json`. Trong tab **Variables** của collection, đặt `base_url` (ví dụ `http://127.0.0.1:8000/api/v1`) và nhập `demo_password` ở cột giá trị hiện tại (không lưu vào file). Chạy request đăng nhập để lấy token; các request sau tự dùng biến token. Chức năng của web quản trị dùng phiên đăng nhập web nên không có trong collection.
-
-## 11. Docker
-
-Phương án chạy backend thay cho ba lệnh `serve`, `queue:work`, `schedule:work` ở mục 1. Ứng dụng Flutter vẫn chạy trực tiếp trên máy ảo hoặc điện thoại.
-
-**Yêu cầu:** Docker Engine có Docker Compose v2 (trên Windows: Docker Desktop, backend WSL 2, Linux containers).
-
-| Service | Vai trò |
+| Dịch vụ | Cấu hình và lưu ý |
 |---|---|
-| `web` | Nginx: phục vụ file tĩnh, chuyển request tới PHP-FPM; mở cổng `127.0.0.1:8080` |
-| `app` | Laravel trên PHP-FPM 8.4 |
-| `queue` | `queue:work` |
-| `scheduler` | `schedule:work`, chỉ chạy một bản |
-| `db` | MariaDB 12.3 riêng của Docker, không mở cổng ra ngoài |
+| Cloudinary | Backend nhận ảnh và dùng `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER`. Khi đổi nơi lưu ảnh chat, cập nhật `chatCloud()` và `chatRoot()` trong Firestore Rules của môi trường tương ứng |
+| Chatbot | Chọn `AI_PROVIDER=deepseek` hoặc `openai`. Đặt các biến có tiền tố `DEEPSEEK_` hoặc `OPENAI_` cho API key, URL và model, cùng `AI_TIMEOUT_SECONDS`. Ứng dụng chỉ gọi backend. Không tự đổi nhà cung cấp khi có lỗi |
+| Email | Cấu hình `MAIL_MAILER=smtp` và các biến `MAIL_*` cho OTP khôi phục mật khẩu, thư mời và liên kết tài khoản. Local có thể dùng `MAIL_MAILER=log` với dữ liệu giả. Chế độ này không gửi thư và log có thể chứa OTP hoặc liên kết riêng tư |
 
-`app`, `queue`, `scheduler` dùng chung một image và volume `storage`.
+### Kiểm tra cấu hình trên môi trường thử
 
-### Cấu hình môi trường
+| Lệnh trong `gofoody_backend` | Tác động |
+|---|---|
+| `php artisan firebase:check` | Ký custom token và gọi Google Auth API |
+| `php artisan cloudinary:check` | Tải lên rồi xóa một ảnh thử 1×1 |
+| `php artisan vnpay:check` | Kiểm tra cấu hình URL và tự kiểm tra chữ ký với cấu hình thử riêng. Không chứng minh endpoint đã đăng ký hay thanh toán thành công |
 
-Chạy các lệnh từ thư mục gốc repository:
+Không dùng thông tin merchant Production để làm cho kiểm tra Local thành công. Các công cụ thay đổi trạng thái thử như `order:staff` chỉ dành cho dữ liệu Local cô lập. Không gửi lại IPN thật để kiểm tra cấu hình.
 
-```powershell
-Copy-Item docker/app.env.example docker/app.env
-docker compose --env-file docker/app.env build
-docker compose --env-file docker/app.env run --rm --no-deps --entrypoint php app artisan key:generate --show
-```
+## Đóng gói APK
 
-Mở `docker/app.env`, dán khóa vừa in vào `APP_KEY`, đặt `DB_PASSWORD` và điền các dịch vụ cần dùng (ý nghĩa biến như mục 1). File này tách biệt với `gofoody_backend/.env`. Muốn dùng Firebase, đặt `FIREBASE_CREDENTIALS_FILE` trỏ tới file service account; file chỉ được gắn vào container khi chạy, không nằm trong image.
+Chỉ thực hiện khi chuẩn bị **bản phát hành mới**. Người đang dùng APK đã phát hành có thể bỏ qua mục này.
 
-`APP_KEY` tạo ở bước trên chỉ dành cho CSDL Docker mới. Khi chuyển dữ liệu từ một hệ thống đang chạy sang, phải dùng lại đúng `APP_KEY` của hệ thống đó, không tạo khóa mới.
-
-Với `MAIL_MAILER=log`, đặt thêm `LOG_LEVEL=debug` nếu cần đọc nội dung email (mã OTP, liên kết mời) trong `logs queue` hoặc `logs app`.
-
-### Khởi tạo CSDL (lần đầu, trên volume mới)
+1. Chuẩn bị keystore và cấu hình ký riêng theo [Gradle Android](gofoody_app/android/app/build.gradle.kts). File `android/key.properties` trong dự án Flutter cần các thuộc tính `storeFile`, `storePassword`, `keyAlias` và `keyPassword`. Đường dẫn keystore có thể là tuyệt đối hoặc tương đối với thư mục `android/app`. Build Release dừng nếu thiếu cấu hình ký.
+2. Tạo `env/release.json` từ [mẫu Release](gofoody_app/env/release.example.json). Kiểm tra API HTTPS, cấu hình Firebase, Google Sign-In và MapTiler. Không đặt khóa bí mật phía máy chủ trong file này.
+3. Trong thư mục `gofoody_app`, chạy các lệnh sau khi đã được phép phát hành.
 
 ```powershell
-docker compose --env-file docker/app.env run --rm app php artisan migrate --force
+flutter pub get
+flutter build apk --release --dart-define-from-file=env/release.json
 ```
 
-Tùy chọn nạp dữ liệu mẫu trên máy cục bộ:
-
-```powershell
-docker compose --env-file docker/app.env run --rm -e APP_ENV=local -e SEED_DEFAULT_PASSWORD=<mật-khẩu> app php artisan db:seed
-docker compose --env-file docker/app.env run --rm app php artisan orders:auto-complete-activate
-```
-
-### Chạy, dừng, xem log
-
-```powershell
-docker compose --env-file docker/app.env up -d        # khởi động; chạy lại sau khi sửa app.env
-docker compose --env-file docker/app.env ps           # trạng thái
-docker compose --env-file docker/app.env logs -f app queue scheduler web
-docker compose --env-file docker/app.env exec app tail -n 100 storage/logs/integrations.log
-docker compose --env-file docker/app.env down         # dừng, giữ dữ liệu
-```
-
-- API: `http://127.0.0.1:8080/api/v1`; web quản trị: `http://localhost:8080/admin/login`. Đổi cổng bằng `HTTP_PORT` và `APP_URL`.
-- Với ứng dụng Flutter, đặt `API_BASE_URL` theo cổng 8080 (máy ảo: `http://10.0.2.2:8080/api/v1`; điện thoại qua USB: `adb reverse tcp:8080 tcp:8080`).
-- Khi mã nguồn thay đổi, chạy `build` rồi `up -d`; nếu có migration mới, sao lưu CSDL rồi chạy lại `migrate --force`.
-
-### Dữ liệu và bí mật
-
-- CSDL nằm trong volume `gofoody-release_db-data`, file ứng dụng và log trong `gofoody-release_storage`. `down -v` hoặc xóa volume sẽ **mất toàn bộ dữ liệu**.
-- `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` chỉ có hiệu lực khi volume CSDL được tạo lần đầu.
-- Không commit `docker/app.env`.
-
-### Phạm vi
-
-Cấu hình này dành cho chạy cục bộ: chỉ HTTP, chỉ nghe trên `127.0.0.1`. Triển khai máy chủ thật còn cần tên miền, HTTPS, tường lửa, sao lưu CSDL định kỳ và cập nhật URL tại các nhà cung cấp (VNPay, Google, Firebase).
-
-## Bảo mật và lưu ý vận hành
-
-- **Không commit** `.env`, `env/*.json` (trừ `*.example.json`), service account Firebase, keystore, `key.properties`. `.gitignore` đã loại trừ các file này; vẫn nên kiểm tra `git status` trước mỗi commit.
-- **Khóa phía client có thể bị trích xuất:** mọi giá trị trong `env/*.json` được nhúng vào APK. Giới hạn quyền các khóa này trên console của nhà cung cấp (MapTiler theo ứng dụng Android, Firebase API key theo package và SHA). Khóa bí mật (AI, Cloudinary secret, service account, VNPay hash secret) chỉ đặt ở backend.
-- **Đồng bộ quyền Firebase:** khi tài khoản bị khóa, đổi vai trò hoặc đặt lại mật khẩu, API Laravel chặn ngay lập tức. Quyền chat trên Firestore được đồng bộ sau đó qua hàng đợi; nếu đồng bộ lỗi, tác vụ `accounts:security-sync` thử lại mỗi phút. Cho đến khi đồng bộ thành công, phiên chat Firebase đã cấp trước đó có thể vẫn truy cập được, vì vậy cần luôn chạy `queue:work` và `schedule:work`, đồng thời theo dõi log khi có sự cố kết nối tới Firebase.
-- **Máy chủ:** đặt `APP_DEBUG=false`, dùng HTTPS; sau khi cấu hình xong chạy `php artisan config:cache` và `php artisan route:cache`, chạy lại khi đổi `.env`. Không cache cấu hình trên máy phát triển.
-- Đổi mật khẩu hoặc xóa các tài khoản mẫu, đặt mật khẩu quản trị mạnh.
-- Hệ thống được kiểm thử với VNPay Sandbox và dự án Firebase thử nghiệm. Trước khi vận hành thật cần đánh giá thêm hạ tầng, sao lưu, giám sát và cấu hình nhà cung cấp.
+APK đầu ra nằm tại `build/app/outputs/flutter-apk/app-release.apk` trong dự án Flutter. Duy trì khóa ký tương thích để Android có thể cập nhật bản đã cài. Có thể kiểm tra dấu vân tay bằng `.\gradlew signingReport` trong `gofoody_app/android`. Đối chiếu SHA-1 với OAuth Android và SHA-256 với App Links trước khi phân phối.
