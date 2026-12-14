@@ -1,0 +1,6 @@
+# DRAFT. Additional overlay after compose.prod.yaml, not a standalone file.
+services:
+  web:
+    volumes:
+      - ./f18d/nginx-vnpay-logging.conf:/etc/nginx/conf.d/05-gf-logging.conf:ro
+      - ./f18d/nginx-web-metadata.conf:/etc/nginx/conf.d/default.conf:ro

@@ -15,6 +15,9 @@ return [
     // VNPay 2.1.0; hash_secret chỉ dùng để ký/kiểm chữ ký, không gửi đi, không ghi log.
     // ipn_url đăng ký trên portal VNPay (không gửi qua tham số), ở đây chỉ để vnpay:check hiển thị.
     'vnpay' => [
+        // Chỉ bật tạo mới. IPN vẫn cần xử lý khi ngừng nhận đơn.
+        'enabled' => env('VNPAY_ENABLED', false),
+        'txn_prefix' => env('VNPAY_TXN_PREFIX'),
         'tmn_code' => env('VNPAY_TMN_CODE'),
         'hash_secret' => env('VNPAY_HASH_SECRET'),
         'url' => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),

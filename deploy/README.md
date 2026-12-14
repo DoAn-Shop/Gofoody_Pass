@@ -10,6 +10,7 @@ Yêu cầu: Ubuntu 24.04, Docker + Compose, Caddy 2, 1 vCPU / 2 GB RAM + 2 GB sw
 |---|---|
 | `compose.yaml` | `compose.yaml` |
 | `compose.prod.yaml` | `deploy/compose.prod.yaml` |
+| `f18d/compose.vnpay-logging.yaml`, `f18d/nginx-vnpay-logging.conf`, `f18d/nginx-web-metadata.conf` | `deploy/` |
 | `f18d/realip.conf`, `f18d/fastcgi_params` | `deploy/` |
 | `.env` (600) | tạo từ `deploy/env.prod.example` |
 | `secrets/firebase-sa.json` (400, `chown 33:33`) | ngoài Git |
@@ -85,10 +86,20 @@ gpg --decrypt gofoody-*.sql.gz.gpg | gunzip | docker exec -i restore-test mariad
 1. `backup.sh` (bản mới nhất; không dùng dump Windows cũ).
 2. Đặt `MAIL_MAILER='smtp'`; `docker compose --profile cutover up -d`.
 3. Thay `/etc/caddy/Caddyfile` bằng `deploy/Caddyfile`, validate, reload.
-4. Đổi IPN URL trong portal VNPay sandbox.
+4. Giữ nguyên endpoint VNPay Sandbox cho đến khi Owner duyệt chuyển riêng.
 5. Kiểm tra từ Internet: trang chủ, đăng nhập, API, chứng chỉ, IP client thật trong `sessions`.
 
+## Triển khai VNPay theo từng bước
+
+- Gate B dùng Compose theo thứ tự `compose.yaml:compose.prod.yaml:f18d/compose.vnpay-logging.yaml` và profile `cutover`. So sánh cấu hình hiệu lực trong bộ nhớ. Giữ cổng loopback 8081, gateway, DB và hai volume. Nginx chỉ ghi metadata theo danh sách cho phép. Không lưu URL, query, header hoặc body trong access log.
+- Sao lưu mã hóa DB, cấu hình và journal nếu có. Kiểm tra giải mã, ghim image cũ và đối chiếu ba hash Laravel với bản QA trước build, trong image mới và trong runtime. Dùng target app và lockfile đã duyệt. Giữ web image.
+- Đặt `VNPAY_ENABLED=false` và `VNPAY_TXN_PREFIX=PRD`. Chặn tạo mới, giữ xử lý callback hợp lệ. Chờ hết request và job trong maintenance, dừng nếu có thanh toán chờ chưa xử lý. Chỉ recreate app, queue, scheduler và web với `--no-deps --no-build`. Kiểm tra config cache cả ba tiến trình PHP, health, guard, HTTPS, API và worker trước khi nghiệm thu.
+- Kiểm tra marker riêng bằng www-data trên volume storage. Theo dõi lỗi ghi journal, callback cách ly, RspCode 99, 5xx, restart và mức dùng disk/inode từ 80%. Cần duyệt riêng để tự động sao lưu journal hằng ngày dưới khóa đọc chung, mã hóa, kiểm tra checksum, sao chép ngoài VPS và thử giải mã. Giữ lịch sử tới khi đối soát xong và Owner duyệt dọn.
+- Gate C cần Owner duyệt riêng sau khi xác nhận tài khoản, domain legacy, quota, binary và unit. Các mẫu proxy, ngrok và systemd chưa được kích hoạt ở Gate B. Giữ cấu hình riêng dưới `/etc/gofoody/ipn/`, ngrok.yml mode 0600 ngoài Git. Chỉ một agent nhận IPN, tắt pooling và inspection. Gate D cần phê duyệt riêng để mở tạo thanh toán.
+
 ## Rollback
+
+Với VNPay, kiểm tra reference PRD và callback trước khi đề xuất rollback. Giữ tắt tạo mới, bảo toàn guard, prefix và đường nhận callback nếu đã có PRD. Không tự quay về image cũ hoặc replay giao dịch. Các bước dưới đây cần Owner duyệt.
 
 1. Đặt lại `deploy/Caddyfile.maintenance`, reload (chặn request mới).
 2. `docker compose stop queue scheduler app web` (giữ `db`).

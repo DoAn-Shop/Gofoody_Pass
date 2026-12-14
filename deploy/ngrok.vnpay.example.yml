@@ -1,0 +1,7 @@
+# DRAFT. Install a private copy only, owned by the service account, mode 0600.
+# Owner adds agent.authtoken only to that private copy before activation.
+version: "3"
+agent:
+  web_addr: false
+  inspect_db_size: -1
+  log_level: error

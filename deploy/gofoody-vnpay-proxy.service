@@ -1,0 +1,39 @@
+# DRAFT. Do not enable until the shared payment checks are deployed.
+[Unit]
+Description=GoFoody loopback IPN proxy
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+ConditionPathExists=/etc/gofoody/ipn/approved
+
+[Service]
+Type=simple
+User=gofoody-vnpay-proxy
+Group=gofoody-vnpay-proxy
+StateDirectory=gofoody-vnpay-proxy
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/gofoody-vnpay-proxy
+Environment=HOME=/var/lib/gofoody-vnpay-proxy
+UMask=0077
+Environment=XDG_CONFIG_HOME=/var/lib/gofoody-vnpay-proxy/config
+Environment=XDG_DATA_HOME=/var/lib/gofoody-vnpay-proxy/data
+ExecStartPre=/usr/bin/caddy validate --config /etc/gofoody/ipn/Caddyfile.vnpay-ipn --adapter caddyfile
+ExecStart=/usr/bin/caddy run --config /etc/gofoody/ipn/Caddyfile.vnpay-ipn --adapter caddyfile
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=20s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+
+[Install]
+WantedBy=multi-user.target

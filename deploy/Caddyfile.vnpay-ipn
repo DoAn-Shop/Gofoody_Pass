@@ -1,0 +1,44 @@
+# DRAFT. Requires the shared Laravel IPN gate before any tunnel is enabled.
+{
+    admin off
+    auto_https off
+    persist_config off
+    log default {
+        output discard
+    }
+    servers {
+        protocols h1
+        timeouts {
+            read_header 5s
+            idle 30s
+        }
+    }
+}
+
+http://:9181 {
+    bind 127.0.0.1
+    @ipn {
+        host efficient-depict-chase.ngrok-free.dev
+        method GET
+        path /api/v1/payments/vnpay/ipn
+        expression `{http.request.orig_uri}.startsWith('/api/v1/payments/vnpay/ipn?') && {http.request.uri.query} != '' && {http.request.hostport} == 'efficient-depict-chase.ngrok-free.dev'`
+    }
+    route {
+        handle @ipn {
+            request_header -*
+            reverse_proxy 127.0.0.1:8081 {
+                header_up Host gofoody.id.vn
+                header_up X-Forwarded-Host gofoody.id.vn
+                header_up X-Forwarded-Proto https
+                header_up X-Forwarded-For 127.0.0.1
+                header_up Accept application/json
+                transport http {
+                    compression off
+                    dial_timeout 3s
+                    response_header_timeout 15s
+                }
+            }
+        }
+        respond 404
+    }
+}

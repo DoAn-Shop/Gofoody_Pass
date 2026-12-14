@@ -21,6 +21,7 @@ use App\Services\Cart\CartService;
 use App\Services\Coupon\CouponService;
 use App\Services\Inventory\InventoryService;
 use App\Services\Notification\NotificationService;
+use App\Services\Payment\VnpayService;
 use App\Services\Settings\SettingService;
 use App\Support\SafeLog;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -47,6 +48,10 @@ class OrderService
     // Chỉ đọc: giỏ trống/SP ngừng bán/ngoài vùng/coupon trả trong issues (200), chỉ địa chỉ sai → 422.
     public function preview(User $user, array $data): array
     {
+        if ($data['payment_method'] === PaymentMethod::Vnpay->value) {
+            VnpayService::assertCreationAllowed();
+        }
+
         $quote = $this->pricing->quote($this->cart->items($user), $this->address($user, $data['address_id']), $data['coupon_code'] ?? null, $user, shippingCouponCode: self::shippingSlot($data));
         unset($quote['applied_coupons']); // model nội bộ, không trả ra API
         if ($this->vnpayZeroTotal($data, $quote)) {
@@ -73,6 +78,9 @@ class OrderService
         $key = $data['idempotency_key'];
         if ($existing = $this->findByKey($user, $key)) {
             return [$existing, false];
+        }
+        if ($data['payment_method'] === PaymentMethod::Vnpay->value) {
+            VnpayService::assertCreationAllowed();
         }
 
         try {
