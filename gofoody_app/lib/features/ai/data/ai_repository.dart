@@ -12,14 +12,13 @@ class AiRepository {
 
   final ApiClient _api;
 
-  /// Backend gọi AI tối đa 2 lần (~45 s) nên chờ lâu hơn mặc định 15 s.
+  /// Chờ lâu hơn mặc định 15 giây vì một lượt hỏi có thể cần nhiều lần gọi AI.
   static const sendTimeout = Duration(seconds: 60);
 
-  /// Hội thoại mới nhất (backend sắp `last_message_at` giảm dần); chưa có → null.
-  /// [ticket]: vé của phiên lúc thao tác bắt đầu; phiên đã đổi → request bị chặn trước khi gửi.
-  Future<int?> latestConversationId({SessionTicket? ticket}) async {
+  /// Backend sắp theo hoạt động gần nhất và chỉ trả hội thoại của tài khoản hiện tại.
+  Future<List<AiConversation>> conversations({required SessionTicket ticket}) async {
     final list = (await _api.get('/ai/conversations', ticket: ticket)).dataList;
-    return list.isEmpty ? null : parseOrThrow(() => list.first['id'] as int);
+    return parseOrThrow(() => list.map(AiConversation.fromJson).toList());
   }
 
   /// Còn hội thoại rỗng thì backend trả lại nó (200), không tạo thêm.
@@ -28,9 +27,15 @@ class AiRepository {
     return parseOrThrow(() => res.dataMap['id'] as int);
   }
 
-  /// 30 tin gần nhất, cũ → mới.
-  Future<List<AiMessage>> messages(int conversationId, {SessionTicket? ticket}) async {
-    final list = (await _api.get('/ai/conversations/$conversationId/messages', ticket: ticket)).dataList;
+  static const pageSize = 30;
+
+  /// Mỗi trang xếp tin từ cũ đến mới. Con trỏ là ID tin cũ nhất đã nhận.
+  Future<List<AiMessage>> messages(int conversationId, {SessionTicket? ticket, int? beforeId}) async {
+    final list = (await _api.get(
+      '/ai/conversations/$conversationId/messages',
+      query: beforeId == null ? null : {'before_id': beforeId},
+      ticket: ticket,
+    )).dataList;
     return parseOrThrow(() => [for (final m in list) AiMessage.fromJson(m)]);
   }
 

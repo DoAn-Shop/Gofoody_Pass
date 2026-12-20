@@ -178,16 +178,17 @@ class _AssistantMessageViewState extends ConsumerState<AssistantMessageView> {
                 ),
               ),
             if (m.recipe != null) _RecipeView(recipe: m.recipe!),
-            if (m.missingIngredients.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(AiStrings.missing.of(context), style: text.labelMedium),
-              const SizedBox(height: AppSpacing.xs),
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [for (final s in m.missingIngredients) Chip(label: Text(s), visualDensity: VisualDensity.compact)],
-              ),
-            ],
+            for (final (label, items) in [(AiStrings.missing, m.missingIngredients), (AiStrings.unchecked, m.uncheckedIngredients)])
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(label.of(context), style: text.labelMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [for (final s in items) Chip(label: Text(s), visualDensity: VisualDensity.compact)],
+                ),
+              ],
           ],
         ),
       ),

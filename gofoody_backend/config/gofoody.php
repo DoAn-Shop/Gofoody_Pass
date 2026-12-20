@@ -45,6 +45,8 @@ return [
         'provider' => env('AI_PROVIDER', 'deepseek'),
         'timeout' => (int) env('AI_TIMEOUT_SECONDS', 20),
         'max_tokens' => 1500,
+        // Khi tắt bộ nhớ, Bếp AI chỉ dùng 6 tin nhắn gần nhất trong hội thoại.
+        'memory' => (bool) env('AI_MEMORY', true),
         'providers' => [
             'deepseek' => [
                 'api_key' => env('DEEPSEEK_API_KEY'),

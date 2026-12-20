@@ -232,6 +232,16 @@ return [
         'policy_unavailable' => 'I don\'t have the store policy information to answer accurately yet. Please contact the store.',
         'budget_trimmed' => 'This is only a partial shopping suggestion within your :budget VND budget, not a complete set of ingredients for the dish. Removed or reduced to stay within budget (still sold in store): :items.',
         'budget_unmet' => 'I could not find a set of products within your :budget VND budget. Matching products over budget (still sold in store): :items. Try a higher budget or another dish.',
+        'recipe_no_lookup' => 'Here is a cooking suggestion. Bếp AI has not checked store products for this question; you can look up the ingredients in the products section.',
+        'product_confirmed' => 'We have :name. Take a look!',
+        'product_confirmed_alias' => 'We have :name (:alias). Take a look!',
+        'reply_products_neutral' => 'Take a look at the suggested products below.',
+        'reply_neutral' => 'AI Chef does not have a suitable answer for this question yet. Please try asking more specifically.',
+        'recipe_untitled' => 'Suggested dish',
+        'recipe_conflicts_excluded' => 'The recipe Bếp just drafted still uses :items, which you said you cannot have, so it was not sent. Please ask again and Bếp will suggest a version without :items.',
+        'reply_conflicts_excluded' => 'The answer Bếp just drafted still tells you to use :items, which you said you cannot have, so it was not sent. Please ask again and Bếp will suggest a way without :items.',
+        'dish_budget_trimmed' => ':dish has its own limit of :budget VND, so Bếp removed or reduced (still sold in store): :items.',
+        'dish_budget_unverified' => 'Bếp could not tell for sure which products belong to :dish, so its own :budget VND limit was not checked.',
     ],
     // Community recipes
     'posts' => [

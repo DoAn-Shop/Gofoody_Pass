@@ -2,24 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/app_snack_bar.dart';
-import '../../../core/l10n/tr.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/session/session_coordinator.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../ai_strings.dart';
 import '../application/ai_chat_controller.dart';
+import 'ai_history_sheet.dart';
 import 'ai_message_view.dart';
 
 /// Tab "Hỏi bếp AI": hội thoại gần nhất, một câu hỏi chờ tại một thời điểm.
-class AiChatScreen extends ConsumerStatefulWidget {
+class AiChatScreen extends ConsumerWidget {
   const AiChatScreen({super.key});
 
   @override
-  ConsumerState<AiChatScreen> createState() => _AiChatScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final generation = ref.watch(sessionContextProvider.select((s) => s.generation));
+    return _ChatBody(key: ValueKey(generation));
+  }
 }
 
-class _AiChatScreenState extends ConsumerState<AiChatScreen> {
+class _ChatBody extends ConsumerStatefulWidget {
+  const _ChatBody({super.key});
+
+  @override
+  ConsumerState<_ChatBody> createState() => _ChatBodyState();
+}
+
+class _ChatBodyState extends ConsumerState<_ChatBody> {
   final _input = TextEditingController();
+  final _drafts = <int?, String>{};
 
   @override
   void dispose() {
@@ -28,7 +40,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
   }
 
   void _send(String text) {
-    if (text.trim().isEmpty || (ref.read(aiChatControllerProvider).value?.busy ?? true)) return;
+    final value = ref.read(aiChatControllerProvider);
+    if (text.trim().isEmpty || value.isLoading || (value.value?.busy ?? true)) return;
     _input.clear();
     ref.read(aiChatControllerProvider.notifier).send(text);
   }
@@ -38,28 +51,62 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     if (text != null && _input.text.isEmpty) _input.text = text;
   }
 
-  Future<void> _startNew() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final lang = AppLanguage.of(context); // lấy trước await
+  Future<void> _history() async {
+    FocusScope.of(context).unfocus();
+    final generation = ref.read(sessionContextProvider).generation;
+    final current = ref.read(aiChatControllerProvider).value?.conversationId;
+    final id = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AiHistorySheet(currentId: current, generation: generation),
+    );
+    if (!mounted || id == null || current == id || ref.read(sessionContextProvider).generation != generation) return;
+    await _changeChat(id);
+  }
+
+  Future<void> _changeChat([int? id]) async {
+    FocusScope.of(context).unfocus();
+    final previous = ref.read(aiChatControllerProvider).value?.conversationId;
+    final controller = ref.read(aiChatControllerProvider.notifier);
     try {
-      await ref.read(aiChatControllerProvider.notifier).startNew();
+      await (id == null ? controller.startNew() : controller.openConversation(id));
+      if (!mounted) return;
+      final next = ref.read(aiChatControllerProvider).value?.conversationId;
+      if (previous == next) return;
+      if (_input.text.isNotEmpty) _drafts[previous] = _input.text;
+      _input.text = _drafts.remove(next) ?? '';
     } on ApiException catch (e) {
-      messenger.showAppSnackBar(SnackBar(content: Text(e.messageIn(lang))));
+      if (mounted) ScaffoldMessenger.of(context).showAppSnackBar(SnackBar(content: Text(e.messageOf(context))));
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    try {
+      await ref.read(aiChatControllerProvider.notifier).loadOlder();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showAppSnackBar(SnackBar(content: Text(e.messageOf(context))));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final value = ref.watch(aiChatControllerProvider);
-    final chat = value.value;
+    final chat = value.isLoading || value.hasError ? null : value.value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(AiStrings.title.of(context)),
+        title: Text(AiStrings.title.of(context), maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: AiStrings.history.of(context),
+            icon: const Icon(Icons.history_rounded),
+            onPressed: chat != null && !chat.busy ? _history : null,
+          ),
           IconButton(
             tooltip: AiStrings.newChat.of(context),
             icon: const Icon(Icons.add_comment_outlined),
-            onPressed: chat != null && !chat.busy && chat.messages.isNotEmpty ? _startNew : null,
+            onPressed: chat != null && !chat.busy && chat.messages.isNotEmpty ? () => _changeChat() : null,
           ),
         ],
       ),
@@ -68,10 +115,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
         onRetry: () => ref.invalidate(aiChatControllerProvider),
         data: (c) => Column(
           children: [
+            if (c.startingNew) const LinearProgressIndicator(),
             Expanded(
               child: c.messages.isEmpty && c.pending == null
                   ? _EmptyChat(onPick: _send)
-                  : _MessageList(chat: c, onRetry: ref.read(aiChatControllerProvider.notifier).retry, onDiscard: _discard),
+                  : _MessageList(
+                      key: ValueKey(c.conversationId),
+                      chat: c,
+                      onRetry: ref.read(aiChatControllerProvider.notifier).retry,
+                      onDiscard: _discard,
+                      onOlder: _loadOlder,
+                    ),
             ),
             _InputBar(controller: _input, enabled: !c.busy, onSend: () => _send(_input.text)),
           ],
@@ -113,33 +167,121 @@ class _EmptyChat extends StatelessWidget {
   }
 }
 
-class _MessageList extends StatelessWidget {
-  const _MessageList({required this.chat, required this.onRetry, required this.onDiscard});
+class _MessageList extends StatefulWidget {
+  const _MessageList({super.key, required this.chat, required this.onRetry, required this.onDiscard, required this.onOlder});
 
   final AiChat chat;
   final VoidCallback onRetry;
   final VoidCallback onDiscard;
+  final VoidCallback onOlder;
+
+  @override
+  State<_MessageList> createState() => _MessageListState();
+}
+
+class _MessageListState extends State<_MessageList> {
+  // Danh sách đảo chiều nên vị trí 0 luôn là cuối hội thoại, kể cả khi bàn phím mở.
+  final _scroll = ScrollController(keepScrollOffset: false);
+  bool _showJump = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_updateJump);
+  }
+
+  void _updateJump() {
+    final show = _scroll.offset > 64;
+    if (show != _showJump) setState(() => _showJump = show);
+  }
+
+  void _jump() {
+    if (!_scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_MessageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.chat;
+    final after = widget.chat;
+    // Phản hồi rất nhanh có thể về trước khi khung hình chờ được vẽ.
+    final sent = after.pending?.sending == true && before.pending?.sending != true;
+    final immediate = before.pending?.sending != true &&
+        after.messages.length > before.messages.length &&
+        before.messages.lastOrNull?.id != after.messages.lastOrNull?.id;
+    if (sent || immediate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _jump();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final chat = widget.chat;
     final pending = chat.pending;
     final items = <Widget>[
-      for (final m in chat.messages) m.isUser ? UserBubble(text: m.content) : AssistantMessageView(message: m),
+      if (chat.hasOlder)
+        Center(
+          child: chat.loadingOlder
+              ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))
+              : TextButton.icon(
+                  onPressed: chat.busy ? null : widget.onOlder,
+                  icon: const Icon(Icons.history_rounded, size: 18),
+                  label: Text(AiStrings.older.of(context)),
+                ),
+        ),
+      for (final m in chat.messages)
+        KeyedSubtree(
+          key: ValueKey(m.id),
+          child: m.isUser ? UserBubble(text: m.content) : AssistantMessageView(message: m),
+        ),
       if (pending != null) ...[
         UserBubble(text: pending.content),
         if (pending.sending)
           const ThinkingBubble()
         else
-          _PendingError(pending: pending, onRetry: onRetry, onDiscard: onDiscard),
+          _PendingError(pending: pending, onRetry: widget.onRetry, onDiscard: widget.onDiscard),
       ],
     ];
-    // reverse: tin mới nhất luôn ở đáy, không cần tự cuộn.
-    return ListView.separated(
-      reverse: true,
-      padding: const EdgeInsets.all(AppSpacing.screen),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (_, i) => items[items.length - 1 - i],
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        ListView.separated(
+          controller: _scroll,
+          reverse: true,
+          padding: const EdgeInsets.all(AppSpacing.screen),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+          itemBuilder: (_, i) => items[items.length - 1 - i],
+        ),
+        if (_showJump)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Material(
+              elevation: 3,
+              color: Theme.of(context).colorScheme.surface,
+              shape: CircleBorder(side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+              child: IconButton(
+                tooltip: AiStrings.jumpToEnd.of(context),
+                icon: const Icon(Icons.arrow_downward_rounded),
+                color: Theme.of(context).colorScheme.primary,
+                onPressed: _jump,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

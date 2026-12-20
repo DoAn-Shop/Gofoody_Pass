@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Log;
 
 // DeepSeek và OpenAI cùng chuẩn /chat/completions, chỉ khác base_url, key, model và tham số extra.
 // Log kênh integrations chỉ ghi provider, model, status, latency, token, loại lỗi, finish_reason (whitelist, lạ → other)
-// và content_shape khi empty (missing/null/blank); không ghi key, header, nội dung. Lỗi mang usage của lời gọi qua AiProviderException.
+// và content_shape khi empty (missing/null/blank; DeepSeek thêm blank_kind + cờ boolean); không ghi key, header, nội dung.
+// Lỗi mang usage của lời gọi qua AiProviderException.
 class OpenAiCompatibleProvider implements AiProviderInterface
 {
     private const FINISH_REASONS = ['stop', 'length', 'content_filter', 'insufficient_system_resource', 'tool_calls'];
@@ -86,6 +87,17 @@ class OpenAiCompatibleProvider implements AiProviderInterface
                 $content === null => 'null',
                 default => 'blank',
             };
+            // Riêng DeepSeek: blank tách chuỗi rỗng/chỉ khoảng trắng; cờ = trường có dữ liệu khác rỗng
+            // (không null, không chuỗi chỉ khoảng trắng, không mảng rỗng). Chỉ ghi boolean, không đọc giá trị vào câu trả lời.
+            if ($this->provider === 'deepseek') {
+                if ($diagnostics['content_shape'] === 'blank') {
+                    $diagnostics['blank_kind'] = $content === '' ? 'empty_string' : 'whitespace';
+                }
+                foreach (['reasoning_content' => 'has_reasoning_content', 'tool_calls' => 'has_tool_calls', 'refusal' => 'has_refusal'] as $field => $flag) {
+                    $value = $response->json("choices.0.message.$field");
+                    $diagnostics[$flag] = is_string($value) ? trim($value) !== '' : ($value !== null && $value !== []);
+                }
+            }
         }
 
         $this->log($error ? 'warning' : 'info', $error, $response->status(), $latency, $usage + $diagnostics);

@@ -26,7 +26,20 @@ class AiPending {
 }
 
 class AiChat {
-  const AiChat({this.conversationId, this.messages = const [], this.pending, this.startingNew = false});
+  const AiChat({
+    this.conversationId,
+    this.messages = const [],
+    this.pending,
+    this.startingNew = false,
+    this.hasOlder = false,
+    this.loadingOlder = false,
+  });
+
+  factory AiChat.loaded(int id, List<AiMessage> messages) => AiChat(
+        conversationId: id,
+        messages: messages,
+        hasOlder: messages.length == AiRepository.pageSize,
+      );
 
   /// null = chưa có hội thoại; tạo khi gửi câu đầu tiên.
   final int? conversationId;
@@ -34,10 +47,19 @@ class AiChat {
   final AiPending? pending;
   final bool startingNew;
 
-  bool get busy => pending != null || startingNew;
+  final bool hasOlder;
+  final bool loadingOlder;
+  bool get busy => pending != null || startingNew || loadingOlder;
 
-  AiChat _with({int? conversationId, List<AiMessage>? messages, AiPending? pending, bool startingNew = false}) =>
-      AiChat(
+  AiChat _with({
+    int? conversationId,
+    List<AiMessage>? messages,
+    AiPending? pending,
+    bool startingNew = false,
+    bool loadingOlder = false,
+  }) => AiChat(
+        loadingOlder: loadingOlder,
+        hasOlder: hasOlder,
         conversationId: conversationId ?? this.conversationId,
         messages: messages ?? this.messages,
         pending: pending,
@@ -70,8 +92,9 @@ class AiChatController extends AsyncNotifier<AiChat> {
     if (viewer == null) return const AiChat();
     // Đang chuyển phiên: không tải gì (request thường bị chặn); dựng lại khi phiên mới/cũ được xác lập.
     if (session.current.phase == SessionPhase.transition) return Completer<AiChat>().future;
-    final id = await repo.latestConversationId(ticket: ticket);
-    return AiChat(conversationId: id, messages: id == null ? const [] : await repo.messages(id, ticket: ticket));
+    final id = (await repo.conversations(ticket: ticket)).firstOrNull?.id;
+    if (id == null || !_live(ticket)) return const AiChat();
+    return AiChat.loaded(id, await repo.messages(id, ticket: ticket));
   }
 
   bool _live(SessionTicket? t) =>
@@ -103,17 +126,48 @@ class AiChatController extends AsyncNotifier<AiChat> {
     return p.content;
   }
 
-  /// Ném [ApiException] (vd. 429 tạo hội thoại) để màn báo SnackBar; hội thoại cũ giữ nguyên.
-  Future<void> startNew() async {
+  Future<void> startNew() => _changeConversation();
+
+  Future<void> openConversation(int id) => _changeConversation(id: id);
+
+  /// Giữ nguyên hội thoại đang đọc cho đến khi tải thành công.
+  Future<void> _changeConversation({int? id}) async {
     final chat = state.value;
     final t = _ticket;
     if (state.isLoading || chat == null || chat.busy || !_live(t)) return;
+    if (id != null && id == chat.conversationId) return;
     state = AsyncData(chat._with(startingNew: true));
     try {
-      final id = await ref.read(aiRepositoryProvider).startConversation(ticket: t);
-      if (_live(t)) state = AsyncData(AiChat(conversationId: id));
+      final repo = ref.read(aiRepositoryProvider);
+      final next = id == null
+          ? AiChat(conversationId: await repo.startConversation(ticket: t))
+          : AiChat.loaded(id, await repo.messages(id, ticket: t));
+      if (_live(t)) state = AsyncData(next);
     } catch (_) {
       if (!_live(t)) return; // lỗi của phiên trước: không khôi phục state cũ, không báo lỗi trong phiên mới
+      state = AsyncData(chat);
+      rethrow;
+    }
+  }
+
+  Future<void> loadOlder() async {
+    final chat = state.value;
+    final t = _ticket;
+    if (state.isLoading || chat == null || chat.busy || !chat.hasOlder || !_live(t)) return;
+    final id = chat.conversationId!;
+    final before = chat.messages.first.id;
+    state = AsyncData(chat._with(loadingOlder: true));
+    try {
+      final page = await ref.read(aiRepositoryProvider).messages(id, beforeId: before, ticket: t);
+      if (!_live(t)) return;
+      final older = page.where((m) => m.id < before).toList();
+      state = AsyncData(AiChat(
+        conversationId: id,
+        messages: [...older, ...chat.messages],
+        hasOlder: older.length == AiRepository.pageSize,
+      ));
+    } catch (_) {
+      if (!_live(t)) return;
       state = AsyncData(chat);
       rethrow;
     }
@@ -142,12 +196,25 @@ class AiChatController extends AsyncNotifier<AiChat> {
       // Hội thoại không còn (404) → lần gửi lại tạo hội thoại mới.
       state = AsyncData(AiChat(
         conversationId: error.code == 'NOT_FOUND' ? null : chat.conversationId,
+        hasOlder: error.code != 'NOT_FOUND' && chat.hasOlder,
         messages: chat.messages,
         pending: AiPending(content: pending.content, requestId: pending.requestId, error: error),
       ));
     }
   }
 }
+
+/// Nạp lại khi mở bảng lịch sử. Không giữ danh sách của tài khoản cũ.
+final aiHistoryProvider = FutureProvider.autoDispose<List<AiConversation>>((ref) async {
+  final generation = ref.watch(sessionContextProvider.select((s) => s.generation));
+  final session = ref.watch(sessionCoordinatorProvider);
+  final repo = ref.watch(aiRepositoryProvider);
+  final ticket = await session.currentTicket();
+  if (!ref.mounted || ticket.generation != generation || !session.isCurrent(ticket)) return [];
+  final chats = await repo.conversations(ticket: ticket);
+  if (!ref.mounted || !session.isCurrent(ticket)) return [];
+  return chats.where((c) => c.lastMessageAt != null || (c.title?.isNotEmpty ?? false)).toList();
+}, retry: networkReadRetry);
 
 final aiChatControllerProvider =
     AsyncNotifierProvider<AiChatController, AiChat>(AiChatController.new, retry: networkReadRetry);
