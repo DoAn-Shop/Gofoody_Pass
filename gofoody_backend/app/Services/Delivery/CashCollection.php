@@ -100,10 +100,11 @@ final class CashCollection
     /** @param Collection<int, Payment> $paid */
     private static function vnpay(Order $order, Collection $paid): array
     {
-        $hasVnpay = $paid->contains(fn (Payment $p) => $p->method === PaymentMethod::Vnpay);
-        $refundPending = $paid->contains(fn (Payment $p) => $p->refund_note !== null);
+        // Khoản chờ hoàn không tính; đơn vẫn là trả trước nếu còn một lần trả hợp lệ đủ tiền.
+        $covered = $paid->contains(fn (Payment $p) => $p->method === PaymentMethod::Vnpay
+            && $p->refund_note === null && $p->amount === $order->total);
 
-        return $order->payment_status === PaymentStatus::Paid && $hasVnpay && ! $refundPending
+        return $order->payment_status === PaymentStatus::Paid && $covered
             ? self::result(self::PREPAID)
             : self::result(self::UNKNOWN);
     }

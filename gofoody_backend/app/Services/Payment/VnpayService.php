@@ -408,7 +408,10 @@ class VnpayService
     private function flagLatePayment(Order $order, Payment $payment): void
     {
         $payment->forceFill(['refund_note' => 'IPN thành công tới muộn khi đơn ở trạng thái '.$order->status->value.' – cần hoàn tiền thủ công'])->save();
-        $order->forceFill(['payment_status' => PaymentStatus::Paid])->save();
+        // Đơn hoàn thành đã hoàn tiền: đưa về paid sẽ tính lại doanh thu và hạng VIP. Khoản mới vẫn được theo dõi qua refund_note và yêu cầu hoàn tiền.
+        if ($order->status !== OrderStatus::Completed || $order->payment_status !== PaymentStatus::Refunded) {
+            $order->forceFill(['payment_status' => PaymentStatus::Paid])->save();
+        }
         $this->support->openRefundRequest($order, "Hoàn tiền VNPay cho đơn {$order->code}: tiền về muộn ở giao dịch {$payment->transaction_ref}.");
         $this->notifications->refundPending($order); // cùng transaction IPN; IPN gửi lại bị chặn bởi raw_response
         Log::channel('integrations')->critical('vnpay tiền về muộn, cần hoàn tiền', [
