@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-// status, payment_status và các khoản tiền do Service gán tường minh, không fillable
 #[Fillable(['code', 'payment_method', 'coupon_id', 'coupon_code', 'shipping_coupon_id', 'shipping_coupon_code', 'distance_km', 'receiver_name', 'receiver_phone', 'shipping_address', 'shipping_lat', 'shipping_lng', 'address_note', 'note', 'idempotency_key', 'reserved_until', 'confirmed_at', 'delivered_at', 'completed_at', 'cancelled_at', 'cancel_reason', 'cancelled_by'])]
 class Order extends Model
 {
@@ -58,7 +57,7 @@ class Order extends Model
     public function customerCancellable(): bool
     {
         return ($this->status === OrderStatus::PendingConfirmation && $this->payment_method === PaymentMethod::Cod)
-            || ($this->status === OrderStatus::PendingPayment && $this->payment_method === PaymentMethod::Vnpay);
+            || ($this->status === OrderStatus::PendingPayment && $this->payment_method->isOnline());
     }
 
     // Còn được tạo URL VNPay: chờ thanh toán và còn ≥ 2 phút giữ hàng để khách kịp trả.

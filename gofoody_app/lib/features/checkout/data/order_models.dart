@@ -1,6 +1,6 @@
-/// `POST /orders/preview`: mọi con số do backend tính, app chỉ hiển thị.
 class OrderPreview {
   OrderPreview({
+    this.paymentMethods,
     required this.items,
     required this.subtotal,
     required this.shippingFee,
@@ -18,6 +18,7 @@ class OrderPreview {
   })  : subtotalDiscountAmount = subtotalDiscountAmount ?? (coupon?.appliesTo == 'shipping' ? 0 : discountAmount),
         shippingDiscountAmount = shippingDiscountAmount ?? (coupon?.appliesTo == 'shipping' ? discountAmount : 0);
 
+  final List<String>? paymentMethods; // null: backend cũ không gửi, giữ COD + VNPay
   final List<PreviewItem> items;
   final int subtotal;
   final int? shippingFee; // null khi ngoài vùng
@@ -34,6 +35,7 @@ class OrderPreview {
   final int shippingDiscountAmount;
 
   factory OrderPreview.fromJson(Map<String, dynamic> j) => OrderPreview(
+        paymentMethods: (j['payment_methods'] as List?)?.cast<String>(),
         items: [for (final e in j['items'] as List) PreviewItem.fromJson(e as Map<String, dynamic>)],
         subtotal: j['subtotal'] as int,
         shippingFee: j['shipping_fee'] as int?,
@@ -52,7 +54,6 @@ class OrderPreview {
       );
 }
 
-/// Khối `coupon` của preview: backend chuẩn hóa mã và quyết định hợp lệ; app chỉ hiển thị.
 class PreviewCoupon {
   const PreviewCoupon({required this.code, required this.valid, this.reason, this.message, this.appliesTo});
 
@@ -179,7 +180,6 @@ class PlacedOrder {
       );
 }
 
-/// `POST /payments/vnpay/create`: một lượt thanh toán.
 class VnpayPayment {
   const VnpayPayment({required this.paymentUrl, required this.expiresAt});
 
@@ -227,11 +227,15 @@ class PaymentState {
     required this.orderStatus,
     required this.paymentStatus,
     required this.refundPending,
+    this.paidAt,
+    this.mismatchedAmount,
   });
 
   final String orderStatus;
   final String paymentStatus;
   final bool refundPending; // tiền về sau khi đơn đã hủy/hết hạn → hoàn tay
+  final DateTime? paidAt; // null: chưa trả hoặc backend không gửi
+  final int? mismatchedAmount;
 
   bool get awaitingPayment => orderStatus == 'pending_payment' && paymentStatus != 'paid' && !refundPending;
 
@@ -239,5 +243,49 @@ class PaymentState {
         orderStatus: j['order_status'] as String,
         paymentStatus: j['payment_status'] as String,
         refundPending: j['refund_pending'] as bool? ?? false,
+        paidAt: DateTime.tryParse(j['paid_at'] as String? ?? ''),
+        mismatchedAmount: j['mismatched_amount'] as int?,
       );
+}
+
+class SepayPayment {
+  const SepayPayment._(this.bank, this.account, this.amount, this.reference, this.remainingSeconds, this.expiresAt, this.accountName, this.qrContent);
+
+  final String bank;
+  final String account;
+  final int amount;
+  final String reference;
+  final int remainingSeconds;
+  final DateTime? expiresAt; // chỉ để ghi lên ảnh QR; đếm giờ và khóa mã dùng [remainingSeconds]
+  final String accountName;
+  final String qrContent;
+
+  factory SepayPayment.fromJson(Map<String, dynamic> j, PlacedOrder order) {
+    final bank = j['bank'];
+    final account = j['account'];
+    final ref = j['reference'];
+    final seconds = j['remaining_seconds'];
+    final expires = j['expires_at'];
+    final expiresAt = expires is String ? DateTime.tryParse(expires) : null;
+    final name = j['account_name'];
+    final qr = j['qr_content'];
+    if (order.paymentMethod != 'sepay' || j['test_mode'] != false || j['order_id'] != order.id ||
+        j['amount'] is! int || j['amount'] != order.total || order.total <= 0 ||
+        bank is! String || bank.toLowerCase() != 'bidv' ||
+        account is! String || !RegExp(r'^[a-zA-Z0-9]{5,24}$').hasMatch(account) ||
+        ref is! String || !RegExp(r'^GFL[0-9]{12}$').hasMatch(ref) ||
+        seconds is! int || seconds < 0) {
+      throw const FormatException('Invalid SePay payment');
+    }
+    // QR phải cùng tài khoản, mã và số tiền với phần chữ khách nhìn thấy (EMVCo: 53 = VND, 54 = số tiền, 58 = VN).
+    final amount = '${order.total}';
+    final amountField = '530370454${'${amount.length}'.padLeft(2, '0')}${amount}5802VN';
+    if (name is! String || name.trim().isEmpty || qr is! String || !qr.startsWith('000201') || !qr.contains(account) || !qr.contains(ref) ||
+        !qr.contains(amountField)) {
+      throw const FormatException('Invalid SePay payment');
+    }
+    return SepayPayment._(bank, account, order.total, ref, seconds, expiresAt, name, qr);
+  }
+
+  String get memo => reference;
 }

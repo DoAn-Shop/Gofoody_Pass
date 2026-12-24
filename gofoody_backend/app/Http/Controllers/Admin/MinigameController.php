@@ -16,11 +16,11 @@ use App\Models\MinigameQuizQuestion;
 use App\Services\Minigame\AdminMinigameService;
 use App\Services\Minigame\IngredientQuizService;
 use App\Services\Minigame\MinigameService;
+use App\Support\AdminList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-// Trung tâm Minigame trên web quản trị, chỉ Admin (route role:admin, kể cả GET). Staff bị chặn.
 class MinigameController extends Controller
 {
     public function __construct(
@@ -131,21 +131,21 @@ class MinigameController extends Controller
     {
         $this->admin->saveQuestion(null, $request->validated(), $request->user());
 
-        return redirect()->route('admin.minigame.questions')->with('status', __('api.minigame.question_saved'));
+        return AdminList::redirect('admin.minigame.questions')->with('status', __('api.minigame.question_saved'));
     }
 
     public function updateQuestion(SaveQuestionRequest $request, int $question): RedirectResponse
     {
         $this->admin->saveQuestion($question, $request->validated(), $request->user());
 
-        return redirect()->route('admin.minigame.questions')->with('status', __('api.minigame.question_saved'));
+        return AdminList::redirect('admin.minigame.questions')->with('status', __('api.minigame.question_saved'));
     }
 
     public function destroyQuestion(Request $request, int $question): RedirectResponse
     {
         $this->admin->deleteQuestion($question, $request->user());
 
-        return back()->with('status', __('api.minigame.question_deleted'));
+        return AdminList::redirect('admin.minigame.questions')->with('status', __('api.minigame.question_deleted'));
     }
 
     public function attempts(AttemptIndexRequest $request): View

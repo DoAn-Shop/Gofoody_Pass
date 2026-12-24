@@ -14,11 +14,11 @@ use App\Services\Account\AccountCleanupService;
 use App\Services\Account\AdminUserService;
 use App\Services\Auth\AccountLinkService;
 use App\Services\Settings\SettingService;
+use App\Support\AdminList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-// Tài khoản trên web quản trị, chỉ admin (route role:admin, kể cả GET).
 class UserController extends Controller
 {
     public function __construct(private readonly AdminUserService $users) {}
@@ -49,13 +49,13 @@ class UserController extends Controller
     {
         $user = $this->users->create($request->validated(), $request->user());
         if (! $request->boolean('invite')) {
-            return redirect()->route('admin.users.index')->with('status', __('api.user.created', ['name' => $user->name, 'role' => $user->role->label()]));
+            return AdminList::redirect('admin.users.index')->with('status', __('api.user.created', ['name' => $user->name, 'role' => $user->role->label()]));
         }
 
         // Gửi lỗi vẫn giữ tài khoản (chưa đăng nhập được) và báo rõ để admin bấm gửi lại; không báo "đã gửi".
         return $links->sendInvitation($user)
-            ? redirect()->route('admin.users.index')->with('status', __('api.user.invited', ['email' => $user->email]))
-            : redirect()->route('admin.users.index')->withErrors(['user' => __('api.user.invite_failed', ['name' => $user->name])])->with('error_code', 'MAIL_SEND_FAILED');
+            ? AdminList::redirect('admin.users.index')->with('status', __('api.user.invited', ['email' => $user->email]))
+            : AdminList::redirect('admin.users.index')->withErrors(['user' => __('api.user.invite_failed', ['name' => $user->name])])->with('error_code', 'MAIL_SEND_FAILED');
     }
 
     // Gửi lại lời mời cho tài khoản còn chờ kích hoạt.
@@ -89,7 +89,7 @@ class UserController extends Controller
             return back()->withInput()->withErrors(['user' => $e->getMessage()])->with('error_code', $e->errorCode);
         }
 
-        return redirect()->route('admin.users.index')
+        return AdminList::redirect('admin.users.index')
             ->with('status', $updated ? __('api.user.updated', ['name' => $updated->name]) : __('api.user.unchanged'));
     }
 
@@ -127,7 +127,7 @@ class UserController extends Controller
 
         $cleanup->run($deleted['cleanup_task_ids']);
 
-        return back()->with('status', __('api.user.deleted', ['name' => $deleted['name']]));
+        return AdminList::redirect('admin.users.index')->with('status', __('api.user.deleted', ['name' => $deleted['name']]));
     }
 
     // Admin thử lại tay mọi việc dọn dữ liệu ngoài còn dang dở, kể cả việc đã hết lượt tự động (lịch: `accounts:cleanup-retry --auto`).

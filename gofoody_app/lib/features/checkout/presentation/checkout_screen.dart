@@ -18,10 +18,8 @@ import '../data/checkout_repository.dart';
 import '../data/order_models.dart';
 import 'voucher_picker_sheet.dart';
 
-/// Loại thao tác đặt hàng trong [OperationRegistry]; key = idempotency key.
 const placeOrderOperation = 'checkout.place';
 
-/// Xác nhận đơn: địa chỉ → phương thức → preview của backend → `POST /orders`.
 /// Chống đơn trùng: một lần bấm "Đặt hàng" = một [PlaceOrderRequest] (một key); kết quả chưa rõ thì
 /// giữ nguyên request đó để gửi lại, chỉ bỏ khi backend trả lỗi nghiệp vụ rõ ràng (409/422).
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -259,7 +257,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ref.invalidate(cartControllerProvider); // backend đã xóa giỏ
       // Đơn đã có (kể cả 200 khi gửi lại cùng key): VNPay sang thanh toán theo order_id, không tạo đơn lại.
       context.pushReplacement(
-        order.nextAction == 'pay_vnpay' ? CheckoutRoutes.vnpay : CheckoutRoutes.result,
+        switch (order.nextAction) {
+          'pay_vnpay' => CheckoutRoutes.vnpay,
+          'pay_sepay' => CheckoutRoutes.sepay,
+          _ => CheckoutRoutes.result,
+        },
         extra: order,
       );
     } catch (err) {
@@ -525,12 +527,24 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     title: Text(CheckoutStrings.cod.of(context)),
                     subtitle: Text(CheckoutStrings.codHint.of(context)),
                   ),
-                  RadioListTile<String>(
-                    value: 'vnpay',
-                    enabled: !_locked,
-                    title: Text(CheckoutStrings.vnpay.of(context)),
-                    subtitle: Text(CheckoutStrings.vnpayHint.of(context)),
-                  ),
+                  // Backend báo VNPay đang tắt thì không mời chọn; đang chọn sẵn thì giữ để khách thấy và đổi.
+                  if (_preview?.paymentMethods?.contains('vnpay') != false || _method == 'vnpay')
+                    RadioListTile<String>(
+                      value: 'vnpay',
+                      enabled: !_locked,
+                      title: Text(CheckoutStrings.vnpay.of(context)),
+                      subtitle: Text(CheckoutStrings.vnpayHint.of(context)),
+                    ),
+                  if (_preview?.paymentMethods?.contains('sepay') == true || _method == 'sepay')
+                    RadioListTile<String>(
+                      value: 'sepay',
+                      enabled: !_locked,
+                      title: Text(CheckoutStrings.sepay.of(context)),
+                      // Chưa có preview thì chưa biết chế độ, không đoán.
+                      subtitle: _preview == null
+                          ? null
+                          : Text(CheckoutStrings.sepayLiveHint.of(context)),
+                    ),
                 ],
               ),
             ),
@@ -539,9 +553,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpacing.screen, 0, AppSpacing.screen, AppSpacing.md),
                 child: Text(
-                  (_method == 'vnpay' ? CheckoutStrings.zeroTotalVnpay : CheckoutStrings.zeroTotalCod).of(context),
+                  (switch (_method) {
+                    'vnpay' => CheckoutStrings.zeroTotalVnpay,
+                    'sepay' => CheckoutStrings.sepayZero,
+                    _ => CheckoutStrings.zeroTotalCod,
+                  }).of(context),
                   key: const Key('zero-total-hint'),
-                  style: text.bodySmall?.copyWith(color: _method == 'vnpay' ? scheme.error : scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(color: _method != 'cod' ? scheme.error : scheme.onSurfaceVariant),
                 ),
               ),
           ],
@@ -722,7 +740,6 @@ class _UnknownResultBanner extends StatelessWidget {
   }
 }
 
-// Kiểu cục bộ cho Checkout (không đổi AppRadius/theme toàn app): góc 4px, viền 1px.
 const _radius = 4.0;
 const _rect = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(_radius)));
 OutlineInputBorder _fieldBorder(Color color, [double width = 1]) => OutlineInputBorder(
@@ -783,7 +800,6 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// Chi tiết thanh toán: mọi con số lấy từ preview backend; hai dòng giảm tách riêng.
 class _PaymentDetails extends StatelessWidget {
   const _PaymentDetails({required this.preview});
 

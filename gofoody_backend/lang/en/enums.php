@@ -1,6 +1,5 @@
 <?php
 
-// Enum labels, English. Same keys as lang/vi/enums.php.
 return [
     'user_role' => [
         'customer' => 'Customer',
@@ -52,6 +51,7 @@ return [
     'payment_method' => [
         'cod' => 'Cash on delivery',
         'vnpay' => 'VNPay',
+        'sepay' => 'BIDV (VietQR)',
     ],
     'payment_status' => [
         'unpaid' => 'Unpaid',
@@ -81,6 +81,7 @@ return [
         'shipper' => 'Shipper',
         'system' => 'System',
         'vnpay' => 'VNPay',
+        'sepay' => 'BIDV (VietQR)',
     ],
     'assignment_status' => [
         'active' => 'Delivering',
@@ -156,6 +157,42 @@ return [
         'post' => ['approved' => 'Approve community post', 'rejected' => 'Reject community post', 'hidden' => 'Hide community post'],
         'post_comment' => ['hidden' => 'Hide community comment'],
         'batch' => ['archived' => 'Archive batch'],
+        'sepay_receipt' => ['noted' => 'Add SePay reconciliation note', 'resolved' => 'Resolve SePay reconciliation', 'confirmed' => 'Confirm SePay payment for order'],
+    ],
+    'sepay_outcome' => [
+        'received' => 'Not processed',
+        'settled' => 'Matched to order',
+        'refund_pending' => 'Late or duplicate payment',
+        'amount_mismatch' => 'Amount mismatch',
+        'invalid_reference' => 'Missing or invalid reference',
+        'unknown_reference' => 'Unknown reference',
+        'wrong_receiver' => 'Wrong receiving account',
+        'order_mismatch' => 'Reference does not match order',
+        'state_conflict' => 'Conflicting order state',
+        'ignored_outgoing' => 'Outgoing, ignored',
+    ],
+    'sepay_outcome_reason' => [
+        'received' => 'The event was received without a result.',
+        'settled' => 'Reference and amount matched a pending order.',
+        'refund_pending' => 'The order was already paid, cancelled or expired. A manual refund is required.',
+        'amount_mismatch' => 'The amount differs from the order total. The order was not marked as paid.',
+        'invalid_reference' => 'The transfer note has no single valid payment reference.',
+        'unknown_reference' => 'The payment reference does not belong to any payment.',
+        'wrong_receiver' => 'The money reached an account other than the configured one.',
+        'order_mismatch' => 'The payment exists but the order does not use SePay.',
+        'state_conflict' => 'Order and payment states conflict, so nothing was applied.',
+        'ignored_outgoing' => 'Outgoing transfer, unrelated to order payments.',
+    ],
+    'sepay_review_state' => [
+        'needs_review' => 'Needs review',
+        'awaiting_refund' => 'Awaiting refund',
+        'resolved' => 'Resolved',
+        'matched' => 'No action needed',
+    ],
+    'sepay_resolution' => [
+        'refunded' => 'Refunded manually',
+        'no_action' => 'Checked, no refund needed',
+        'confirmed' => 'Payment confirmed for the order',
     ],
     'post_status' => [
         'pending' => 'Pending review',

@@ -5,11 +5,11 @@ import '../../core/l10n/tr.dart';
 abstract final class CheckoutRoutes {
   static const checkout = '/cart/checkout';
   static const result = '/cart/checkout/result'; // extra: PlacedOrder
+  static const sepay = '/cart/checkout/sepay';
   static const vnpay = '/cart/checkout/vnpay'; // extra: PlacedOrder (next_action = pay_vnpay)
   static const vnpayWeb = '/cart/checkout/vnpay/web'; // extra: VnpayPayment
 }
 
-/// Chuỗi feature đặt hàng.
 abstract final class CheckoutStrings {
   static const title = Tr('Xác nhận đơn hàng', 'Confirm order');
   static const address = Tr('Giao đến', 'Deliver to');
@@ -20,6 +20,51 @@ abstract final class CheckoutStrings {
   static const noAddressHint = Tr('Thêm địa chỉ để GoFoody tính phí giao và giao hàng cho bạn.', 'Add an address so GoFoody can calculate the delivery fee and deliver to you.');
   static const payment = Tr('Phương thức thanh toán', 'Payment method');
   static const cod = Tr('Thanh toán khi nhận hàng (COD)', 'Cash on delivery (COD)');
+  static const sepay = Tr('BIDV (VietQR)', 'BIDV (VietQR)');
+  static const sepayQr = Tr('Mã QR thanh toán BIDV (VietQR)', 'BIDV (VietQR) payment QR code');
+  static const sepayLiveHint = Tr('Quét mã bằng app của mọi ngân hàng', 'Scan with any Vietnamese banking app');
+  static const sepayTitle = Tr('Thanh toán BIDV', 'BIDV payment');
+  static const sepayToTransfer = Tr('Số tiền cần chuyển', 'Amount to transfer');
+  static const sepayExact = Tr('Chuyển đúng số tiền, giữ nguyên nội dung', 'Send the exact amount, keep the note as is');
+  static const sepayWaiting = Tr('Đang chờ ngân hàng báo tiền về', 'Waiting for the bank to confirm');
+  static const sepayStop = Tr('Mã đã hết hạn, vui lòng không chuyển tiền nữa. Nếu bạn vừa chuyển, hãy chờ kết quả, không chuyển lại.', 'This code has expired. Please do not send any money. If you have just made the transfer, wait for the result and do not send it again.');
+  static Tr sepayMismatch(String received) => Tr(
+        'Cửa hàng đã nhận $received, không khớp tổng đơn. Khoản này sẽ được hoàn lại.',
+        'The store received $received, not the order total. This amount will be refunded.',
+      );
+  static Tr sepayRetry(String total) => Tr(
+        'Nếu vẫn mua, chuyển lại đúng $total.',
+        'Still buying? Send exactly $total.',
+      );
+  static const sepayHolder = Tr('Người nhận', 'Recipient');
+  static const sepayAccount = Tr('Số tài khoản', 'Account number');
+  static const sepayCopyAccount = Tr('Sao chép số tài khoản', 'Copy account number');
+  static const sepayCopyAmount = Tr('Sao chép số tiền', 'Copy amount');
+  static const sepayMemo = Tr('Nội dung chuyển khoản', 'Transfer note');
+  static const sepayCopy = Tr('Sao chép nội dung', 'Copy transfer note');
+  static const sepayCopied = Tr('Đã sao chép', 'Copied');
+  static const sepaySave = Tr('Lưu ảnh', 'Save image');
+  static const sepaySaveHint = Tr('Lưu ảnh mã QR vào thư viện ảnh', 'Save the QR code image to your photo library');
+  static const sepaySaved = Tr('Đã lưu ảnh QR. Mở app ngân hàng, chọn quét mã từ ảnh.', 'QR image saved. Open your banking app and scan the code from the image.');
+  static const sepaySaveDenied = Tr(
+        'Chưa lưu được vì GoFoody chưa có quyền lưu ảnh. Hãy cho phép trong Cài đặt của điện thoại, hoặc sao chép thông tin để chuyển khoản.',
+        'Not saved because GoFoody is not allowed to save images. Allow it in your phone settings, or copy the details to make the transfer.',
+      );
+  static const sepaySaveFull = Tr(
+        'Chưa lưu được vì điện thoại hết bộ nhớ. Hãy xóa bớt dữ liệu, hoặc sao chép thông tin để chuyển khoản.',
+        'Not saved because your phone is out of storage. Free up some space, or copy the details to make the transfer.',
+      );
+  static const sepaySaveFailed = Tr(
+        'Chưa lưu được ảnh. Hãy thử lại, hoặc sao chép thông tin để chuyển khoản.',
+        'The image was not saved. Try again, or copy the details to make the transfer.',
+      );
+  static const sepayImageNote = Tr('Chỉ dùng cho đơn này', 'For this order only');
+  static const sepayImageNoteUntil = Tr('Chỉ dùng cho đơn này, hiệu lực đến {time}', 'For this order only, valid until {time}');
+  static const sepayLoading = Tr('Đang lấy mã thanh toán…', 'Getting your payment code…');
+  static const sepaySyncing = Tr('Đang cập nhật thời gian còn lại…', 'Updating the time left…');
+  static Tr sepayLeft(String time) => Tr('Còn lại $time', '$time left');
+  static const sepayRefund = Tr('Có giao dịch chờ hoàn tiền', 'A transfer is awaiting refund');
+  static const sepayZero = Tr('Đơn 0đ cần chọn COD.', 'Choose COD for a zero total.');
   static const vnpay = Tr('VNPay', 'VNPay');
   static const codHint = Tr('Thanh toán tiền mặt khi nhận hàng', 'Pay cash on delivery');
   static const vnpayHint = Tr('Thanh toán trực tuyến qua VNPay', 'Pay online with VNPay');
@@ -112,9 +157,13 @@ abstract final class CheckoutStrings {
   static const status = Tr('Trạng thái', 'Status');
   static const paymentMethod = Tr('Thanh toán', 'Payment');
   static const paymentStatus = Tr('Trạng thái thanh toán', 'Payment status');
+  static const paidAt = Tr('Thanh toán lúc', 'Paid at');
+  static const pendingConfirmation = Tr('Chờ xác nhận', 'Awaiting confirmation');
+  static const shopWillConfirm = Tr('Cửa hàng sẽ xác nhận và chuẩn bị đơn.', 'The store will confirm and prepare your order.');
+  static const continueShopping = Tr('Tiếp tục mua sắm', 'Continue shopping');
   static const backHome = Tr('Về trang chủ', 'Back to home');
 
-  static Tr method(String m) => m == 'vnpay' ? vnpay : cod;
+  static Tr method(String m) => switch (m) { 'sepay' => sepay, 'vnpay' => vnpay, _ => cod };
   static Tr paymentStatusLabel(String s) => switch (s) {
     'cod_pending' => const Tr('Thu tiền khi giao', 'Pay on delivery'),
     'unpaid' => const Tr('Chưa thanh toán', 'Unpaid'),

@@ -8,4 +8,9 @@ enum PaymentMethod: string
 
     case Cod = 'cod';
     case Vnpay = 'vnpay';
+    case Sepay = 'sepay';
+    public function isOnline(): bool
+    {
+        return $this !== self::Cod;
+    }
 }

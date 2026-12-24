@@ -8,14 +8,16 @@ use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-// Quản lý sản phẩm trên web quản trị. Ẩn = is_active false; xóa = xóa mềm; không có xóa cứng.
 class AdminProductService
 {
+    public function __construct(private readonly ProductImageService $images) {}
+
     // Danh sách mới nhất trước. Mặc định không gồm SP đã xóa; $filters đã qua Form Request.
     public function paginate(array $filters): LengthAwarePaginator
     {
@@ -63,9 +65,22 @@ class AdminProductService
         }));
     }
 
+    public function addImages(int $id, array $data): void
+    {
+        if (empty($data['images'])) {
+            return;
+        }
+        $this->images->withUploads($id, $data['images'], fn (array $uploaded) => DB::transaction(
+            fn () => $this->images->apply(Product::lockForUpdate()->findOrFail($id), $uploaded, $data)
+        ));
+    }
+
     public function update(int $id, array $data): Product
     {
-        return $this->guardSku($data['sku'], fn () => DB::transaction(function () use ($id, $data) {
+        $files = $data['images'] ?? [];
+        $this->images->plan(Product::findOrFail($id), count($files), $data);
+
+        return $this->images->withUploads($id, $files, fn (array $uploaded) => $this->guardSku($data['sku'], fn () => DB::transaction(function () use ($id, $data, $uploaded) {
             // Cùng khóa dòng SP với InventoryService::importBatch nên không lọt lô mới giữa lúc kiểm unit_id.
             $product = Product::lockForUpdate()->findOrFail($id);
             if ((int) $data['unit_id'] !== $product->unit_id && $this->hasBatches($product)) {
@@ -76,9 +91,10 @@ class AdminProductService
                 $this->assertCategoryAssignable($data['category_id']);
             }
             $product->update($this->normalize($data));
+            $this->images->apply($product, $uploaded, $data);
 
             return $product;
-        }));
+        })));
     }
 
     public function setVisibility(int $id, bool $visible): Product
@@ -153,6 +169,7 @@ class AdminProductService
 
     private function normalize(array $data): array
     {
+        $data = Arr::except($data, ['images', 'remove_images', 'primary_image']);
         // Bỏ giá KM thì bỏ luôn ngày KM để không còn lịch trơ.
         if (($data['sale_price'] ?? null) === null) {
             $data['sale_start_at'] = $data['sale_end_at'] = null;

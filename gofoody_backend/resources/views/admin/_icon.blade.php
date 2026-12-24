@@ -1,4 +1,3 @@
-{{-- Icon nét 24px cho khung quản trị (SVG inline, không thư viện). Luôn aria-hidden: nhãn chữ đi kèm nằm ở phần tử cha. --}}
 <svg class="{{ $class ?? 'nav-icon' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 @switch($name)
     @case('home')<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>@break
@@ -16,5 +15,10 @@
     @case('logout')<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>@break
     @case('panel')<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>@break
     @case('camera')<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>@break
+    @case('plus')<path d="M12 5v14M5 12h14"/>@break
+    @case('eye-off')<path d="M4 4l16 16"/><path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c5 0 8.5 4 9.5 7a12 12 0 0 1-2.6 4M6.5 7.2A12 12 0 0 0 2.5 12c1 3 4.5 7 9.5 7a9.6 9.6 0 0 0 4-.9"/><path d="M10 10a3 3 0 0 0 4 4"/>@break
+    @case('trash')<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>@break
+    @case('image')<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-4 3 2 4-4 5 5"/>@break
+    @case('print')<path d="M7 8V3h10v5M7 17H4V8h16v9h-3"/><path d="M7 14h10v7H7z"/>@break
 @endswitch
 </svg>

@@ -2,21 +2,19 @@
 
 @section('title', 'Quên mật khẩu')
 
-{{-- Chỉ Admin/Staff. Luôn hiện cùng một thông báo dù email có hay không (không lộ tài khoản). --}}
 @push('head')
 @include('admin.auth._styles')
 @endpush
 
 @section('content')
-<main class="login-wrap">
-    <form method="POST" action="{{ route('admin.password.email') }}" class="card login-card" novalidate data-testid="forgot-form">
+<div class="login-split">
+@include('admin.auth._brand')
+<main class="login-main">
+    <form method="POST" action="{{ route('admin.password.email') }}" class="login-card" novalidate data-testid="forgot-form">
         @csrf
-        <div class="login-brand">
-            <span class="login-mark" aria-hidden="true">G</span>
-            <div>
-                <h1>Quên mật khẩu</h1>
-                <p class="muted">Nhập email tài khoản quản trị để nhận liên kết đặt lại.</p>
-            </div>
+        <div class="login-head">
+            <h1>Quên mật khẩu</h1>
+            <p class="muted">Nhập email tài khoản quản trị để nhận liên kết đặt lại.</p>
         </div>
 
         @if (session('status'))
@@ -34,6 +32,7 @@
         <p class="login-foot"><a href="{{ route('admin.login') }}">Quay lại đăng nhập</a></p>
     </form>
 </main>
+</div>
 <script>
     document.querySelector('form').addEventListener('submit', function () {
         const button = this.querySelector('button[type=submit]');

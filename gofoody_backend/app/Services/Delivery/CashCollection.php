@@ -65,7 +65,7 @@ final class CashCollection
 
         return match ($order->payment_method) {
             PaymentMethod::Cod => self::cod($order, $paid, $active, $completed, $failed, (int) $completedCount),
-            PaymentMethod::Vnpay => self::vnpay($order, $paid),
+            PaymentMethod::Vnpay, PaymentMethod::Sepay => self::online($order, $paid),
             default => self::result(self::UNKNOWN),
         };
     }
@@ -98,10 +98,10 @@ final class CashCollection
     }
 
     /** @param Collection<int, Payment> $paid */
-    private static function vnpay(Order $order, Collection $paid): array
+    private static function online(Order $order, Collection $paid): array
     {
         // Khoản chờ hoàn không tính; đơn vẫn là trả trước nếu còn một lần trả hợp lệ đủ tiền.
-        $covered = $paid->contains(fn (Payment $p) => $p->method === PaymentMethod::Vnpay
+        $covered = $paid->contains(fn (Payment $p) => $p->method === $order->payment_method
             && $p->refund_note === null && $p->amount === $order->total);
 
         return $order->payment_status === PaymentStatus::Paid && $covered

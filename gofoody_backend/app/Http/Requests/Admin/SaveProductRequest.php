@@ -3,10 +3,11 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Product;
+use App\Services\Catalog\ProductImageService;
+use App\Services\Media\CloudinaryService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-// POST, PUT /admin/products. SKU unique tính cả SP đã xóa mềm. Khóa unit_id khi đã có lô do AdminProductService kiểm trong khóa dòng.
 class SaveProductRequest extends FormRequest
 {
     private const DATETIME = 'date_format:Y-m-d\TH:i';
@@ -30,6 +31,12 @@ class SaveProductRequest extends FormRequest
             'sale_start_at' => ['nullable', self::DATETIME],
             'sale_end_at' => ['nullable', self::DATETIME, 'after:sale_start_at'],
             'tags' => ['nullable', 'string', 'max:500'],
+
+            'images' => ['nullable', 'array', 'max:'.ProductImageService::MAX_IMAGES],
+            'images.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:'.CloudinaryService::MAX_MB * 1024],
+            'remove_images' => ['nullable', 'array'],
+            'remove_images.*' => ['integer'],
+            'primary_image' => ['nullable', 'string', 'regex:/^(new:)?[0-9]{1,18}$/'],
         ];
     }
 
@@ -39,6 +46,7 @@ class SaveProductRequest extends FormRequest
             'unit_id' => 'đơn vị', 'sku' => 'SKU', 'name_vi' => 'tên tiếng Việt', 'name_en' => 'tên tiếng Anh',
             'description_vi' => 'mô tả tiếng Việt', 'description_en' => 'mô tả tiếng Anh', 'price' => 'giá bán',
             'sale_price' => 'giá khuyến mãi', 'sale_start_at' => 'thời điểm bắt đầu khuyến mãi', 'sale_end_at' => 'thời điểm kết thúc khuyến mãi', 'tags' => 'thẻ',
+            'images' => 'ảnh mới', 'images.*' => 'ảnh mới thứ :position', 'remove_images.*' => 'ảnh cần gỡ', 'primary_image' => 'ảnh chính',
         ];
     }
 

@@ -12,6 +12,19 @@ return [
         'folder' => env('CLOUDINARY_FOLDER', 'gofoody'),
     ],
 
+    'android_apk_url' => env('ANDROID_APK_URL'),
+
+    'sepay' => [
+        'enabled' => env('SEPAY_LIVE_ENABLED', false),
+        'account' => env('SEPAY_LIVE_ACCOUNT'), // tài khoản chính: chỉ để đối chiếu webhook, không trả ra API
+        'va' => env('SEPAY_LIVE_VA'),
+        'bank' => env('SEPAY_LIVE_BANK'),
+        'holder' => env('SEPAY_LIVE_HOLDER'),
+        'secret' => env('SEPAY_LIVE_WEBHOOK_SECRET'),
+        'database' => env('SEPAY_LIVE_DATABASE'),
+        'api_token' => env('SEPAY_LIVE_API_TOKEN'),
+    ],
+
     // VNPay 2.1.0; hash_secret chỉ dùng để ký/kiểm chữ ký, không gửi đi, không ghi log.
     // ipn_url đăng ký trên portal VNPay (không gửi qua tham số), ở đây chỉ để vnpay:check hiển thị.
     'vnpay' => [

@@ -1,6 +1,5 @@
 <?php
 
-// Nhãn enum. Bản tiếng Anh ở lang/en/enums.php, cùng khóa.
 return [
     'user_role' => [
         'customer' => 'Khách hàng',
@@ -52,6 +51,7 @@ return [
     'payment_method' => [
         'cod' => 'Thanh toán khi nhận hàng',
         'vnpay' => 'VNPay',
+        'sepay' => 'BIDV (VietQR)',
     ],
     'payment_status' => [
         'unpaid' => 'Chưa thanh toán',
@@ -81,6 +81,7 @@ return [
         'shipper' => 'Shipper',
         'system' => 'Hệ thống',
         'vnpay' => 'VNPay',
+        'sepay' => 'BIDV (VietQR)',
     ],
     'assignment_status' => [
         'active' => 'Đang giao',
@@ -157,6 +158,42 @@ return [
         'post' => ['approved' => 'Duyệt bài cộng đồng', 'rejected' => 'Từ chối bài cộng đồng', 'hidden' => 'Ẩn bài cộng đồng'],
         'post_comment' => ['hidden' => 'Ẩn bình luận cộng đồng'],
         'batch' => ['archived' => 'Lưu trữ lô'],
+        'sepay_receipt' => ['noted' => 'Ghi chú đối soát SePay', 'resolved' => 'Kết luận đối soát SePay', 'confirmed' => 'Xác nhận thanh toán SePay cho đơn'],
+    ],
+    'sepay_outcome' => [
+        'received' => 'Chưa xử lý xong',
+        'settled' => 'Đã khớp đơn',
+        'refund_pending' => 'Tiền về muộn hoặc trả trùng',
+        'amount_mismatch' => 'Sai số tiền',
+        'invalid_reference' => 'Thiếu hoặc sai mã thanh toán',
+        'unknown_reference' => 'Không tìm thấy đơn',
+        'wrong_receiver' => 'Sai tài khoản nhận',
+        'order_mismatch' => 'Mã không khớp đơn',
+        'state_conflict' => 'Trạng thái đơn không hợp lệ',
+        'ignored_outgoing' => 'Tiền ra, bỏ qua',
+    ],
+    'sepay_outcome_reason' => [
+        'received' => 'Sự kiện đã nhận nhưng chưa có kết quả.',
+        'settled' => 'Đúng mã, đúng số tiền và đơn đang chờ thanh toán. Đã ghi nhận cho đơn.',
+        'refund_pending' => 'Đúng mã và số tiền nhưng đơn đã thanh toán, đã hủy hoặc hết hạn giữ hàng. Không bán lại hàng, cần hoàn thủ công.',
+        'amount_mismatch' => 'Đúng mã nhưng số tiền thiếu hoặc thừa so với đơn. Đơn không được xác nhận thanh toán.',
+        'invalid_reference' => 'Nội dung chuyển khoản không có mã thanh toán hợp lệ, có nhiều mã, hoặc mã SePay nhận diện khác với nội dung.',
+        'unknown_reference' => 'Mã thanh toán đúng dạng nhưng không thuộc lần thanh toán nào trong hệ thống.',
+        'wrong_receiver' => 'Tiền vào tài khoản, ngân hàng hoặc tài khoản ảo khác với tài khoản nhận đã cấu hình.',
+        'order_mismatch' => 'Mã thanh toán tồn tại nhưng đơn không còn dùng phương thức SePay.',
+        'state_conflict' => 'Trạng thái đơn và lần thanh toán mâu thuẫn nhau nên hệ thống không tự ghi nhận.',
+        'ignored_outgoing' => 'Giao dịch tiền ra, không liên quan thanh toán đơn hàng.',
+    ],
+    'sepay_review_state' => [
+        'needs_review' => 'Cần xử lý',
+        'awaiting_refund' => 'Chờ hoàn tiền',
+        'resolved' => 'Đã xử lý',
+        'matched' => 'Không cần xử lý',
+    ],
+    'sepay_resolution' => [
+        'refunded' => 'Đã hoàn tiền thủ công',
+        'no_action' => 'Đã kiểm tra, không cần hoàn',
+        'confirmed' => 'Đã xác nhận thanh toán cho đơn',
     ],
     // Cộng đồng công thức
     'post_status' => [

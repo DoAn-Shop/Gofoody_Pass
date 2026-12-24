@@ -1,0 +1,1 @@
+<svg viewBox="12 12 48 50" fill="currentColor" aria-hidden="true" focusable="false"><path d="M17,39H55A19,19 0 0 1 17,39ZM36,36C36,26 41,19 50,17C50,27 45,34 36,36ZM36,36C35,30 30,25 23,24C23,31 28,35 36,36Z"/></svg>

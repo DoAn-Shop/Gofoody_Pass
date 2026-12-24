@@ -6,6 +6,7 @@ use App\Enums\AllocationState;
 use App\Enums\AssignmentStatus;
 use App\Enums\BatchStatus;
 use App\Enums\OrderStatus;
+use App\Enums\SepayReviewState;
 use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AssignShipperRequest;
@@ -15,21 +16,26 @@ use App\Models\Setting;
 use App\Services\Delivery\DeliveryService;
 use App\Services\Order\OrderService;
 use App\Services\Order\OrderStatusService;
+use App\Services\Payment\SepayReconciliationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-// Quản lý đơn phía staff: danh sách, trang chi tiết và form thao tác.
 class OrderController extends Controller
 {
     public function __construct(private readonly OrderStatusService $status) {}
 
-    public function index(OrderIndexRequest $request, OrderService $orders): View
+    public function index(OrderIndexRequest $request, OrderService $orders, SepayReconciliationService $sepay): View
     {
         $status = OrderStatus::tryFrom((string) $request->validated('status'));
         $q = (string) $request->validated('q');
 
-        return view('admin.orders.index', ['orders' => $orders->adminList($status, $q), 'status' => $status, 'q' => $q]);
+        return view('admin.orders.index', [
+            'orders' => $orders->adminList($status, $q),
+            'status' => $status,
+            'q' => $q,
+            'needsReview' => $sepay->totals(SepayReviewState::NeedsReview)['count'],
+        ]);
     }
 
     // Nút lấy từ allowedTransitions(); điều kiện phân công giống DeliveryService::assign(). Backend vẫn kiểm lại khi POST.

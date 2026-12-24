@@ -29,6 +29,7 @@ import '../../features/community/presentation/post_form_screen.dart';
 import '../../features/checkout/data/order_models.dart';
 import '../../features/checkout/presentation/checkout_screen.dart';
 import '../../features/checkout/presentation/order_result_screen.dart';
+import '../../features/checkout/presentation/sepay_payment_screen.dart';
 import '../../features/checkout/presentation/vnpay_payment_screen.dart';
 import '../../features/checkout/presentation/vnpay_webview_screen.dart';
 import '../../features/catalog/data/product_query.dart';
@@ -99,11 +100,10 @@ StatefulShellBranch _tab(String path, Widget screen, {List<RouteBase> routes = c
       routes: [GoRoute(path: path, builder: (_, _) => screen, routes: routes)],
     );
 
-/// Tài khoản sở hữu stack điều hướng. Tăng khi một tài khoản KHÁC thay tài khoản đó (đổi trực tiếp A→B,
 /// hoặc A đăng xuất/hết hạn rồi B đăng nhập) → [routerProvider] dựng GoRouter mới: root navigator, mọi nhánh
 /// StatefulShellRoute, dialog/bottom sheet trên root, extra của route và lịch sử Back của A đều bị thay; router mới vào
 /// từ splash, redirect đưa về Home (customer) / Shipper Home. Chỉ đọc sau khi phiên mới đã ghi (commit) – đổi bị chặn
-/// (bận/cổng đóng) hay rollback về A không phá gì. Về khách, A đăng nhập lại, A → khách → A: giữ hành vi redirect thường.
+
 class NavigationOwner extends Notifier<int> {
   int? _owner;
   late SessionContext _ownerSession;
@@ -303,6 +303,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         // Kết quả cần extra; mở lại không có extra → về giỏ.
         redirect: (_, s) => s.extra is PlacedOrder ? null : AppRoutes.cart,
         builder: (_, s) => OrderResultScreen(order: s.extra! as PlacedOrder),
+      ),
+      GoRoute(
+        path: CheckoutRoutes.sepay,
+        builder: (_, s) => switch (s.extra) {
+          PlacedOrder order when order.paymentMethod == 'sepay' => SepayPaymentScreen(
+              order: order,
+              fromDetail: s.uri.queryParameters['from'] == 'detail',
+            ),
+          _ => const _GoCart(),
+        },
       ),
       GoRoute(
         path: CheckoutRoutes.vnpay,

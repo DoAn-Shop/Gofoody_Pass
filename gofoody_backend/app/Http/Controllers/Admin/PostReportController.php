@@ -12,7 +12,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-// Báo cáo bài/bình luận cộng đồng, staff + admin. Cùng mẫu ReviewReportController: bỏ qua hoặc ẩn nội dung, không xóa.
 class PostReportController extends Controller
 {
     public function __construct(private readonly PostService $posts) {}
@@ -28,7 +27,7 @@ class PostReportController extends Controller
                 ->when($status, fn ($q) => $q->where('status', $status))
                 ->when($target === 'post', fn ($q) => $q->whereNull('comment_id'))
                 ->when($target === 'comment', fn ($q) => $q->whereNotNull('comment_id'))
-                ->latest('id')->paginate(20)->withQueryString(),
+                ->latest('id')->paginate(20)->appends(['status' => $status?->value, 'target' => $target]),
             'status' => $status,
             'target' => $target,
         ]);

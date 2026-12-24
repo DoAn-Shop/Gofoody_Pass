@@ -2,20 +2,14 @@
 
 namespace App\Services\Payment;
 
-use App\Enums\ActorRole;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentMethod;
-use App\Enums\PaymentStatus;
 use App\Enums\VnpayIpnResult;
 use App\Exceptions\BusinessException;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
-use App\Services\Coupon\CouponService;
-use App\Services\Inventory\InventoryService;
-use App\Services\Notification\NotificationService;
-use App\Services\Support\SupportRequestService;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -61,12 +55,18 @@ class VnpayService
         }
     }
 
-    public function __construct(
-        private readonly InventoryService $inventory,
-        private readonly SupportRequestService $support,
-        private readonly CouponService $coupons,
-        private readonly NotificationService $notifications,
-    ) {}
+    public static function available(): bool
+    {
+        try {
+            self::assertCreationAllowed();
+
+            return true;
+        } catch (BusinessException) {
+            return false;
+        }
+    }
+
+    public function __construct(private readonly PaymentSettlement $settlement) {}
 
     /**
      * Biến .env chưa cấu hình: [tên biến => 'missing' | 'placeholder'] (rỗng = đủ). VNPAY_IPN_URL không gửi qua tham số nên không bắt buộc ở đây.
@@ -313,33 +313,9 @@ class VnpayService
                 'paid_at' => $paid ? $this->payDate($params['vnp_PayDate'] ?? null) : null,
             ])->save();
 
-            if ($order->status !== OrderStatus::PendingPayment) {
-                if ($paid) {
-                    $this->flagLatePayment($order, $payment);
-                }
-
-                return VnpayIpnResult::AlreadyConfirmed;
-            }
-
-            // Hàng vẫn đang giữ (kể cả khi đã quá reserved_until mà scheduler chưa nhả) → chốt bán được.
-            if (! $paid) {
-                $this->coupons->releaseUsage($order); // orders → payments → coupons → batches
-            }
-            $paid ? $this->inventory->commit($order) : $this->inventory->release($order);
-            $to = $paid ? OrderStatus::PendingConfirmation : OrderStatus::PaymentFailed;
-            $order->forceFill(['status' => $to, 'payment_status' => $paid ? PaymentStatus::Paid : PaymentStatus::Failed])->save();
-            $order->statusHistories()->create([
-                'from_status' => OrderStatus::PendingPayment,
-                'to_status' => $to,
-                'changed_by' => null,
-                'changed_by_role' => ActorRole::Vnpay,
-                'note' => $paid ? null : 'VNPay mã '.($params['vnp_ResponseCode'] ?? '?'),
-            ]);
-            $this->notifications->orderStatusChanged($order, OrderStatus::PendingPayment); // chỉ payment_failed sinh thông báo
-            // Các lần thử khác của đơn hết hiệu lực; nếu khách vẫn trả bằng URL cũ → nhánh tiền về muộn ở trên.
-            $order->payments()->whereKeyNot($payment->id)->where('status', PaymentAttemptStatus::Pending)->update(['status' => PaymentAttemptStatus::Failed]);
-
-            return VnpayIpnResult::Success;
+            return $this->settlement->apply($order, $payment)
+                ? VnpayIpnResult::Success
+                : VnpayIpnResult::AlreadyConfirmed;
         });
     }
 
@@ -401,22 +377,6 @@ class VnpayService
                 throw $e;
             }
         }
-    }
-
-    // Tiền đã bị trừ nhưng đơn không còn chờ thanh toán (đã hủy / hết hạn / đã trả bằng lần thử khác):
-    // không bán lại hàng, ghi nhận tiền và đánh dấu cần hoàn tiền thủ công.
-    private function flagLatePayment(Order $order, Payment $payment): void
-    {
-        $payment->forceFill(['refund_note' => 'IPN thành công tới muộn khi đơn ở trạng thái '.$order->status->value.' – cần hoàn tiền thủ công'])->save();
-        // Đơn hoàn thành đã hoàn tiền: đưa về paid sẽ tính lại doanh thu và hạng VIP. Khoản mới vẫn được theo dõi qua refund_note và yêu cầu hoàn tiền.
-        if ($order->status !== OrderStatus::Completed || $order->payment_status !== PaymentStatus::Refunded) {
-            $order->forceFill(['payment_status' => PaymentStatus::Paid])->save();
-        }
-        $this->support->openRefundRequest($order, "Hoàn tiền VNPay cho đơn {$order->code}: tiền về muộn ở giao dịch {$payment->transaction_ref}.");
-        $this->notifications->refundPending($order); // cùng transaction IPN; IPN gửi lại bị chặn bởi raw_response
-        Log::channel('integrations')->critical('vnpay tiền về muộn, cần hoàn tiền', [
-            'order_code' => $order->code, 'txn_ref' => $payment->transaction_ref, 'amount' => $payment->amount, 'order_status' => $order->status->value,
-        ]);
     }
 
     // vnp_PayDate yyyyMMddHHmmss GMT+7 → giờ app (Eloquent ghi chuỗi theo múi giờ của đối tượng Carbon). Sai định dạng → giờ hiện tại.

@@ -1,23 +1,24 @@
-{{-- Sửa danh mục và ảnh. Ẩn/hiện, xóa, khôi phục nằm ở danh sách. --}}
 @extends('admin.layout')
 
 @section('title', 'Sửa '.$category->name_vi)
 
 @section('content')
-<p class="back"><a href="{{ route('admin.categories.index') }}">Quay lại danh sách danh mục</a></p>
-
-<section class="card form-card" style="margin-bottom: 20px;">
-    <h1>Sửa danh mục {{ $category->name_vi }}</h1>
-    <p>@include('admin.categories._status')</p>
-    <form method="POST" action="{{ route('admin.categories.update', $category->id) }}" data-testid="category-edit-form" data-once>
+<div class="page">
+    <div class="page-head">
+        <div class="page-title">
+            <p class="back">@include('admin._back', ['home' => 'admin.categories.index'])</p>
+            <h1>Sửa danh mục {{ $category->name_vi }}</h1>
+            @include('admin.categories._status')
+        </div>
+    </div>
+    <form method="POST" action="{{ route('admin.categories.update', $category->id) }}" enctype="multipart/form-data" data-testid="category-edit-form" data-once data-busy-label="Đang lưu…">
         @csrf
         @method('PUT')
-        @include('admin.categories._form')
-        <div class="actions">
-            <button type="submit">Lưu thay đổi</button>
+        <div class="cols cols-form">
+            @include('admin.categories._form')
+            @include('admin.categories._image')
         </div>
+        @include('admin._save-bar', ['submit' => 'Lưu thay đổi', 'cancel' => \App\Support\AdminList::url('admin.categories.index')])
     </form>
-</section>
-
-@include('admin.categories._image')
+</div>
 @endsection

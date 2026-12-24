@@ -1,6 +1,5 @@
 <?php
 
-// Thông báo envelope API; mã lỗi nghiệp vụ nằm trong 'errors'.
 return [
     'ok' => 'OK',
     'invalid_json' => 'Dữ liệu JSON không hợp lệ.',
@@ -47,6 +46,7 @@ return [
         'address_invalid' => 'Địa chỉ giao hàng không hợp lệ.',
         'issue_unavailable' => ':name đã ngừng bán.',
         'issue_out_of_stock' => ':name chỉ còn :count sản phẩm.',
+        'sepay_zero_total' => 'Đơn 0đ không cần chuyển khoản. Vui lòng chọn COD.',
         'vnpay_zero_total' => 'Đơn có tổng 0đ không cần thanh toán VNPay. Vui lòng chọn thanh toán khi nhận hàng (COD).',
     ],
     'review' => [
@@ -103,20 +103,27 @@ return [
         'adjusted' => 'Đã giảm tồn lô :code, còn :available.',
         'product_deleted' => 'Sản phẩm đã bị xóa, không thể nhập lô.',
         'archived' => 'Đã lưu trữ lô :code thành công.',
+        'bulk_archived' => 'Đã lưu trữ :count lô.',
         'archive_disposal' => 'Lưu trữ lô hết hạn (tự động giảm tồn)',
     ],
     'product' => [
-        'created' => 'Đã tạo sản phẩm :sku ở trạng thái ẩn. Hãy thêm ảnh và nhập lô trước khi mở bán.',
+        'created' => 'Đã tạo sản phẩm :sku ở trạng thái ẩn. Hãy kiểm tra ảnh và nhập lô trước khi mở bán.',
         'updated' => 'Đã lưu sản phẩm :sku.',
         'shown' => 'Đã mở bán sản phẩm :sku.',
         'hidden' => 'Đã ẩn sản phẩm :sku.',
         'deleted' => 'Đã xóa sản phẩm :sku.',
+        'bulk_deleted' => 'Đã xóa :count sản phẩm.',
+        'bulk_hidden' => 'Đã ẩn :count sản phẩm.',
+        'already_hidden' => 'đã ẩn từ trước.',
         'restored' => 'Đã khôi phục sản phẩm :sku ở trạng thái ẩn.',
         'unit_locked' => 'Không thể đổi đơn vị vì sản phẩm đã có lô hàng.',
         'category_deleted' => 'Danh mục này vừa bị xóa, vui lòng chọn danh mục khác.',
-        'image_added' => 'Đã thêm ảnh.',
-        'image_unlinked' => 'Đã gỡ ảnh khỏi sản phẩm. Tệp vẫn được lưu trên Cloudinary.',
-        'image_primary' => 'Đã đổi ảnh chính.',
+        'created_without_images' => 'Đã tạo sản phẩm :sku (đang ẩn) nhưng chưa lưu được ảnh: :reason Hãy chọn lại ảnh rồi bấm Lưu thay đổi.',
+    ],
+
+    'bulk' => [
+        'not_found' => 'Không tìm thấy hoặc đã bị xóa.',
+        'invalid' => 'Hãy chọn từ 1 đến 20 mục trong trang rồi thử lại.',
     ],
     'category' => [
         'created' => 'Đã thêm danh mục :name ở trạng thái ẩn.',
@@ -125,8 +132,6 @@ return [
         'hidden' => 'Đã ẩn danh mục :name.',
         'deleted' => 'Đã xóa danh mục :name.',
         'restored' => 'Đã khôi phục danh mục :name ở trạng thái ẩn.',
-        'image_saved' => 'Đã lưu ảnh danh mục. Ảnh cũ (nếu có) vẫn được giữ trên Cloudinary.',
-        'image_removed' => 'Đã gỡ ảnh khỏi danh mục. Tệp vẫn được lưu trên Cloudinary.',
         'slug_conflict' => 'Đường dẫn của danh mục vừa bị trùng với một lượt lưu khác, vui lòng bấm lưu lại.',
     ],
     'user' => [
@@ -191,6 +196,7 @@ return [
         'too_large' => 'Ảnh không được lớn hơn :max MB.',
         'unreadable' => 'Ảnh bị lỗi hoặc không đọc được.',
         'limit' => 'Mỗi sản phẩm chỉ có tối đa :max ảnh.',
+        'stale' => 'Ảnh cần gỡ hoặc đặt làm ảnh chính không còn thuộc sản phẩm này. Hãy tải lại trang rồi chọn lại.',
     ],
     // Ảnh trong chat hỗ trợ.
     'chat' => [
@@ -213,10 +219,12 @@ return [
         'budget_trimmed' => 'Đây chỉ là gợi ý mua một phần trong ngân sách :budgetđ, chưa phải bộ nguyên liệu đầy đủ cho món. Đã bỏ hoặc giảm số lượng vì vượt ngân sách (cửa hàng vẫn có bán): :items.',
         'budget_unmet' => 'Mình chưa tìm được bộ sản phẩm phù hợp trong ngân sách :budgetđ. Các sản phẩm phù hợp nhưng vượt ngân sách (cửa hàng vẫn có bán): :items. Bạn thử tăng ngân sách hoặc hỏi món khác nhé.',
         'recipe_no_lookup' => 'Đây là gợi ý cách nấu. Câu này Bếp AI chưa kiểm tra sản phẩm của cửa hàng, bạn có thể tìm nguyên liệu ở mục sản phẩm nhé.',
+
         'product_confirmed' => 'Cửa hàng có :name, bạn tham khảo nhé.',
         'product_confirmed_alias' => 'Cửa hàng có :name (:alias), bạn tham khảo nhé.',
         'reply_products_neutral' => 'Bạn tham khảo các sản phẩm gợi ý bên dưới nhé.',
         'reply_neutral' => 'Bếp AI chưa có câu trả lời phù hợp cho câu này. Bạn thử hỏi cụ thể hơn nhé.',
+
         'recipe_untitled' => 'Gợi ý món ăn',
         'recipe_conflicts_excluded' => 'Công thức Bếp vừa soạn vẫn dùng :items, nguyên liệu bạn đã nói không dùng được, nên Bếp chưa gửi công thức này. Bạn hỏi lại để Bếp gợi ý cách nấu không có :items nhé.',
         'reply_conflicts_excluded' => 'Câu trả lời Bếp vừa soạn vẫn hướng dẫn dùng :items, nguyên liệu bạn đã nói không dùng được, nên Bếp chưa gửi câu trả lời này. Bạn hỏi lại để Bếp gợi ý cách làm không có :items nhé.',
@@ -263,17 +271,30 @@ return [
         'delivered' => ['title' => 'Đã giao hàng thành công', 'body' => 'Đơn :code đã được giao. Cảm ơn bạn đã mua sắm tại GoFoody!'],
         'cancelled' => ['title' => 'Đơn hàng đã bị hủy', 'body' => 'Cửa hàng đã hủy đơn :code. Xem chi tiết đơn để biết lý do.'],
         'delivery_failed' => ['title' => 'Giao hàng chưa thành công', 'body' => 'Shipper chưa giao được đơn :code. Cửa hàng sẽ liên hệ để sắp xếp lại.'],
+        'sepay_payment_failed' => ['title' => 'Thanh toán không thành công', 'body' => 'Đơn :code chưa được thanh toán qua BIDV (VietQR), hàng giữ cho đơn đã được trả lại.'],
         'payment_failed' => ['title' => 'Thanh toán không thành công', 'body' => 'Đơn :code chưa được thanh toán qua VNPay, hàng giữ cho đơn đã được trả lại.'],
+        'amount_mismatch' => ['title' => 'Số tiền chuyển khoản không khớp', 'body' => 'Cửa hàng đã nhận :received cho đơn :code, không khớp với tổng :total nên đơn chưa được xác nhận. Cửa hàng sẽ hoàn lại khoản này.'],
+        'amount_mismatch_closed' => ['body' => 'Cửa hàng đã nhận :received cho đơn :code, không khớp với tổng :total nên khoản này không được tính vào đơn. Cửa hàng sẽ hoàn lại khoản này.'],
+        'sepay_refund_pending' => ['title' => 'Đơn hàng đang chờ hoàn tiền', 'body' => 'Khoản thanh toán BIDV (VietQR) của đơn :code sẽ được cửa hàng hoàn lại thủ công.'],
         'refund_pending' => ['title' => 'Đơn hàng đang chờ hoàn tiền', 'body' => 'Khoản thanh toán VNPay của đơn :code sẽ được cửa hàng hoàn lại thủ công.'],
         'post_approved' => ['title' => 'Bài viết đã được duyệt', 'body' => 'Bài ":title" đã được đăng lên Cộng đồng.'],
         'post_rejected' => ['title' => 'Bài viết chưa được duyệt', 'body' => 'Bài ":title" bị từ chối. Lý do: :reason'],
     ],
+    'sepay' => [
+        'noted' => 'Đã lưu ghi chú tra soát.',
+        'resolved' => 'Đã lưu kết luận đối soát. Đơn hàng không thay đổi.',
+        'confirmed' => 'Đã xác nhận thanh toán cho đơn hàng.',
+        'order_not_linkable' => 'Không liên kết được: mã đơn không tồn tại, không dùng SePay, hoặc giao dịch đã gắn với một đơn.',
+    ],
     'errors' => [
+        'SEPAY_RECEIPT_CLOSED' => 'Giao dịch này không còn chờ đối soát. Hãy tải lại trang để xem kết luận mới nhất.',
+        'SEPAY_CONFIRM_NOT_ALLOWED' => 'Không xác nhận được: giao dịch, đơn hàng hoặc số tiền không còn đủ điều kiện, hoặc mã đơn liên kết vừa thay đổi. Hãy tải lại trang.',
+        'SEPAY_REFUND_NOT_ALLOWED' => 'Không ghi nhận hoàn tiền tại đây được: khoản đã gắn với đơn (hoàn qua yêu cầu của đơn), đã hoàn rồi, hoặc thiếu thông tin hoàn.',
         'SUPPORT_REQUEST_EXISTS' => 'Đơn này đã có yêu cầu cùng loại đang được xử lý.',
         'SUPPORT_REQUEST_NOT_ALLOWED' => 'Đơn ở trạng thái hiện tại chưa thể gửi yêu cầu hỗ trợ.',
         'SUPPORT_REQUEST_CLOSED' => 'Yêu cầu này đã đóng, không thể xử lý thêm.',
-        'REFUND_NOT_ALLOWED' => 'Không thể xác nhận hoàn tiền cho lần thanh toán này: đã xác nhận rồi, đơn chưa hủy/chưa hoàn thành, hoặc không phải khoản VNPay đã trả.',
-        'REFUND_NOT_CONFIRMED' => 'Đơn còn lần thanh toán VNPay chưa được xác nhận hoàn nên chưa thể đánh dấu đã giải quyết. Hãy xác nhận hoàn tiền (Admin) hoặc từ chối kèm lý do.',
+        'REFUND_NOT_ALLOWED' => 'Không thể xác nhận hoàn tiền cho lần thanh toán này: đã xác nhận rồi, đơn chưa hủy/chưa hoàn thành, hoặc không phải khoản trực tuyến đã trả.',
+        'REFUND_NOT_CONFIRMED' => 'Đơn còn lần thanh toán trực tuyến chưa được xác nhận hoàn nên chưa thể đánh dấu đã giải quyết. Hãy xác nhận hoàn tiền (Admin) hoặc từ chối kèm lý do.',
         'REFUND_STILL_PENDING' => 'Đơn còn khoản chờ hoàn tiền nên chưa thể đóng yêu cầu. Hãy xác nhận hoàn tiền sau khi đã chuyển tiền thật.',
         'AI_BUSY' => 'Câu hỏi trước vẫn đang được xử lý, vui lòng đợi giây lát.',
         'AI_REQUEST_ID_REUSED' => 'Mã yêu cầu này đã được dùng cho một câu hỏi khác, vui lòng gửi lại.',

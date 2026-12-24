@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\MinigameController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\SepayController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReviewController;
@@ -28,7 +29,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/settings/public', [SettingController::class, 'publicSettings']);
 
-// Catalog công khai; có token khách hợp lệ thì thêm is_favorite
 Route::get('/home', [HomeController::class, 'index']);
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/products', [ProductController::class, 'index']);
@@ -36,12 +36,11 @@ Route::get('/products', [ProductController::class, 'index']);
 Route::get('/products/{id}', [ProductController::class, 'show'])->where('id', '[1-9][0-9]{0,17}');
 Route::get('/products/{id}/reviews', [ReviewController::class, 'index'])->where('id', '[1-9][0-9]{0,17}');
 
-// Cộng đồng công thức: công khai chỉ bài published + bình luận chưa ẩn; có token thì thêm is_liked/is_mine.
 Route::get('/posts', [PostController::class, 'index']);
 Route::get('/posts/{id}', [PostController::class, 'show'])->where('id', '[1-9][0-9]{0,17}');
 Route::get('/posts/{id}/comments', [PostController::class, 'comments'])->where('id', '[1-9][0-9]{0,17}');
 
-// VNPay gọi server-to-server (IPN) và trình duyệt quay về (return): không token, xác thực bằng chữ ký.
+Route::post('/payments/sepay/webhook', [SepayController::class, 'webhook'])->middleware('throttle:60,1,sepay-hook');
 Route::get('/payments/vnpay/ipn', [PaymentController::class, 'ipn']);
 Route::get('/payments/vnpay/return', [PaymentController::class, 'returnPage']);
 
@@ -148,6 +147,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->where('id', '[1-9][0-9]{0,17}');
 
         // VNPay. Prefix riêng để không chung bộ đếm 10/phút với POST /orders.
+        Route::post('/payments/sepay/create', [SepayController::class, 'create'])->middleware('throttle:10,1,sepay-create');
         Route::post('/payments/vnpay/create', [PaymentController::class, 'create'])->middleware('throttle:10,1,vnpay-create');
         Route::get('/orders/{id}/payment-status', [OrderController::class, 'paymentStatus'])->where('id', '[1-9][0-9]{0,17}');
 

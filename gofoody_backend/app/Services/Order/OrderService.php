@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\SepayOutcome;
 use App\Enums\SettingType;
 use App\Exceptions\BusinessException;
 use App\Models\Address;
@@ -15,12 +16,14 @@ use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\SepayReceipt;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Cart\CartService;
 use App\Services\Coupon\CouponService;
 use App\Services\Inventory\InventoryService;
 use App\Services\Notification\NotificationService;
+use App\Services\Payment\SepayService;
 use App\Services\Payment\VnpayService;
 use App\Services\Settings\SettingService;
 use App\Support\SafeLog;
@@ -33,7 +36,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-// Đặt đơn. VNPay: đơn pending_payment, giữ hàng tới reserved_until.
 class OrderService
 {
     public function __construct(
@@ -48,16 +50,22 @@ class OrderService
     // Chỉ đọc: giỏ trống/SP ngừng bán/ngoài vùng/coupon trả trong issues (200), chỉ địa chỉ sai → 422.
     public function preview(User $user, array $data): array
     {
-        if ($data['payment_method'] === PaymentMethod::Vnpay->value) {
-            VnpayService::assertCreationAllowed();
-        }
+        $this->assertGateway(PaymentMethod::from($data['payment_method']));
 
         $quote = $this->pricing->quote($this->cart->items($user), $this->address($user, $data['address_id']), $data['coupon_code'] ?? null, $user, shippingCouponCode: self::shippingSlot($data));
         unset($quote['applied_coupons']); // model nội bộ, không trả ra API
-        if ($this->vnpayZeroTotal($data, $quote)) {
-            $quote['issues'][] = ['code' => 'PAYMENT_NOT_ALLOWED', 'product_id' => null, 'message' => __('api.order.vnpay_zero_total')];
+        if ($this->onlineZeroTotal($data, $quote)) {
+            $quote['issues'][] = ['code' => 'PAYMENT_NOT_ALLOWED', 'product_id' => null, 'message' => __('api.order.'.$data['payment_method'].'_zero_total')];
             $quote['can_place_order'] = false;
         }
+
+        // Client mới chỉ hiện phương thức đang dùng được; client cũ bỏ qua khóa này.
+        $sepay = SepayService::available();
+        $quote['payment_methods'] = array_keys(array_filter([
+            PaymentMethod::Cod->value => true,
+            PaymentMethod::Vnpay->value => VnpayService::available(),
+            PaymentMethod::Sepay->value => $sepay,
+        ]));
 
         return $quote;
     }
@@ -69,8 +77,6 @@ class OrderService
     }
 
     /**
-     * Tiền chỉ lấy từ PricingService; expected_total chỉ để so sánh, không bao giờ ghi vào cột tiền.
-     *
      * @return array{0: Order, 1: bool} [đơn, true nếu vừa tạo / false nếu trả lại đơn cũ cùng idempotency_key]
      */
     public function place(User $user, array $data): array
@@ -79,9 +85,7 @@ class OrderService
         if ($existing = $this->findByKey($user, $key)) {
             return [$existing, false];
         }
-        if ($data['payment_method'] === PaymentMethod::Vnpay->value) {
-            VnpayService::assertCreationAllowed();
-        }
+        $this->assertGateway(PaymentMethod::from($data['payment_method']));
 
         try {
             return DB::transaction(function () use ($user, $data, $key) {
@@ -122,9 +126,9 @@ class OrderService
                         'expected_total' => (int) $data['expected_total'], 'total' => $quote['total'],
                     ]);
                 }
-                if ($this->vnpayZeroTotal($data, $quote)) {
+                if ($this->onlineZeroTotal($data, $quote)) {
                     // Không tạo giao dịch VNPay 0đ; chặn trước khi tạo đơn nên không có đơn/lượt mã nào được ghi.
-                    throw new BusinessException('PAYMENT_NOT_ALLOWED', 422, __('api.order.vnpay_zero_total'), ['reason' => 'zero_total']);
+                    throw new BusinessException('PAYMENT_NOT_ALLOWED', 422, __('api.order.'.$data['payment_method'].'_zero_total'), ['reason' => 'zero_total']);
                 }
 
                 $order = $this->createOrder($user, $address, $quote, $data, $lines);
@@ -223,6 +227,9 @@ class OrderService
             'payment_status' => $order->payment_status->value,
             'paid_at' => $paidAt ? Carbon::parse($paidAt)->toIso8601String() : null,
             'refund_pending' => $order->refundPending(),
+
+            'mismatched_amount' => (int) SepayReceipt::where('outcome', SepayOutcome::AmountMismatch)->whereNull('resolution')
+                ->whereHas('payment', fn ($q) => $q->where('order_id', $order->id))->sum('amount') ?: null,
         ];
     }
 
@@ -264,16 +271,13 @@ class OrderService
     }
 
     /**
-     * Scheduler orders:release-expired: nhả hàng đơn VNPay quá reserved_until + grace. Mỗi đơn một transaction,
-     * một đơn lỗi thì ghi log và đi tiếp. Mốc giờ tính bằng PHP (giờ app), không dùng NOW() của MariaDB.
-     *
      * @return array{released: int, skipped: int, failed: int}
      */
     public function releaseExpiredReservations(int $limit): array
     {
         $cutoff = now()->subMinutes((int) config('gofoody.vnpay.release_grace_minutes'));
         // reserved_until NULL (dữ liệu lỗi) coi như đã hết hạn; MariaDB xếp NULL đầu tiên khi sắp tăng dần.
-        $ids = Order::where('status', OrderStatus::PendingPayment)->where('payment_method', PaymentMethod::Vnpay)
+        $ids = Order::where('status', OrderStatus::PendingPayment)->whereIn('payment_method', [PaymentMethod::Vnpay, PaymentMethod::Sepay])
             ->where(fn ($q) => $q->whereNull('reserved_until')->orWhere('reserved_until', '<', $cutoff))
             ->orderBy('reserved_until')->orderBy('id')->limit($limit)->pluck('id');
 
@@ -296,7 +300,7 @@ class OrderService
         return DB::transaction(function () use ($id, $cutoff) {
             // Kiểm lại sau khi khóa: danh sách id đọc ngoài transaction có thể đã cũ.
             $order = Order::whereKey($id)->lockForUpdate()->first();
-            if (! $order || $order->status !== OrderStatus::PendingPayment || $order->payment_method !== PaymentMethod::Vnpay
+            if (! $order || $order->status !== OrderStatus::PendingPayment || ! $order->payment_method->isOnline()
                 || ($order->reserved_until !== null && ! $order->reserved_until->lt($cutoff))) {
                 return false;
             }
@@ -310,7 +314,7 @@ class OrderService
                 'to_status' => OrderStatus::PaymentFailed,
                 'changed_by' => null,
                 'changed_by_role' => ActorRole::System,
-                'note' => 'Hết thời gian giữ hàng thanh toán VNPay',
+                'note' => 'Hết thời gian giữ hàng thanh toán '.$order->payment_method->label(),
             ]);
             $this->notifications->orderStatusChanged($order, OrderStatus::PendingPayment); // cùng transaction
 
@@ -391,8 +395,6 @@ class OrderService
     }
 
     /**
-     * Scheduler orders:auto-complete. Mỗi đơn một transaction, một đơn lỗi thì ghi log và đi tiếp.
-     *
      * @return array{completed: int, skipped: int, failed: int}
      */
     public function autoCompleteDelivered(int $limit): array
@@ -453,20 +455,30 @@ class OrderService
             ->each(fn ($p) => $p->forceFill(['status' => PaymentAttemptStatus::Failed])->save());
     }
 
-    private function vnpayZeroTotal(array $data, array $quote): bool
+    private function assertGateway(PaymentMethod $method): void
     {
-        return PaymentMethod::from($data['payment_method']) === PaymentMethod::Vnpay && $quote['total'] <= 0;
+        match ($method) {
+            PaymentMethod::Cod => null,
+            PaymentMethod::Vnpay => VnpayService::assertCreationAllowed(),
+            PaymentMethod::Sepay => SepayService::assertCreationAllowed(),
+        };
+    }
+
+    private function onlineZeroTotal(array $data, array $quote): bool
+    {
+        return PaymentMethod::from($data['payment_method'])->isOnline() && $quote['total'] <= 0;
     }
 
     private function createOrder(User $user, Address $address, array $quote, array $data, Collection $lines): Order
     {
-        $vnpay = PaymentMethod::from($data['payment_method']) === PaymentMethod::Vnpay;
-        $status = $vnpay ? OrderStatus::PendingPayment : OrderStatus::PendingConfirmation;
+        $method = PaymentMethod::from($data['payment_method']);
+        $online = $method->isOnline();
+        $status = $online ? OrderStatus::PendingPayment : OrderStatus::PendingConfirmation;
         $order = new Order([
             'code' => 'TMP'.Str::random(17), // 20 ký tự, đổi thành mã GF ngay bên dưới, trước commit
-            'payment_method' => $vnpay ? PaymentMethod::Vnpay : PaymentMethod::Cod,
+            'payment_method' => $method,
             // VNPay giữ hàng có hạn; quá hạn + grace thì orders:release-expired nhả.
-            'reserved_until' => $vnpay ? now()->addMinutes($this->settings->values(['reserve_minutes_vnpay'])['reserve_minutes_vnpay']) : null,
+            'reserved_until' => $online ? now()->addMinutes($this->settings->values(['reserve_minutes_vnpay'])['reserve_minutes_vnpay']) : null,
             'distance_km' => $quote['distance_km'],
             'receiver_name' => $address->receiver_name,
             'receiver_phone' => $address->receiver_phone,
@@ -486,7 +498,7 @@ class OrderService
         $order->forceFill([
             'user_id' => $user->id,
             'status' => $status,
-            'payment_status' => $vnpay ? PaymentStatus::Pending : PaymentStatus::CodPending,
+            'payment_status' => $online ? PaymentStatus::Pending : PaymentStatus::CodPending,
             'subtotal' => $quote['subtotal'],
             'shipping_fee' => $quote['shipping_fee'],
             'discount_amount' => $quote['discount_amount'], // tổng giảm (món + phí giao)

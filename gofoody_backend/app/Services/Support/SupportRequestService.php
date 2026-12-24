@@ -20,7 +20,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-// Yêu cầu hỗ trợ và xác nhận hoàn tiền thủ công. Khóa orders → payments → support_requests, cùng thứ tự với
 // hủy đơn và IPN nên mọi thao tác trên một đơn chạy tuần tự. Không gọi API hoàn tiền VNPay; chưa có đối soát cổng.
 class SupportRequestService
 {
@@ -56,7 +55,7 @@ class SupportRequestService
                 throw new BusinessException('REFUND_NOT_ALLOWED', 409);
             }
 
-            return $this->openRefundRequest($order, "Hoàn tiền VNPay cho đơn {$order->code}: khoản đang chờ hoàn thủ công.");
+            return $this->openRefundRequest($order, "Hoàn tiền {$order->payment_method->label()} cho đơn {$order->code}: khoản đang chờ hoàn thủ công.");
         }, 3);
     }
 
@@ -111,7 +110,7 @@ class SupportRequestService
     public function refundBlocksResolving(SupportRequest $request): bool
     {
         return $request->type === SupportRequestType::Refund && $request->order
-            && $request->order->payments()->where('status', PaymentAttemptStatus::Paid)->where('method', PaymentMethod::Vnpay)->exists();
+            && $request->order->payments()->where('status', PaymentAttemptStatus::Paid)->whereIn('method', [PaymentMethod::Vnpay, PaymentMethod::Sepay])->exists();
     }
 
     /**
@@ -123,7 +122,7 @@ class SupportRequestService
     public function refundablePayments(Order $order, bool $lock = false): Collection
     {
         // Chỉ khóa khi gọi trong transaction (confirmRefund); trang xem chỉ đọc.
-        $paid = $order->payments()->where('status', PaymentAttemptStatus::Paid)->where('method', PaymentMethod::Vnpay)->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get();
+        $paid = $order->payments()->where('status', PaymentAttemptStatus::Paid)->whereIn('method', [PaymentMethod::Vnpay, PaymentMethod::Sepay])->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get();
         $flagged = $paid->whereNotNull('refund_note')->values();
 
         return $flagged->isEmpty() && $order->status === OrderStatus::Completed ? $paid : $flagged;
@@ -177,7 +176,8 @@ class SupportRequestService
                 $from = $request->status;
 
                 $payment = $refundable->firstWhere('id', $paymentId);
-                if ($request->type !== SupportRequestType::Refund || ! $payment) {
+                if ($request->type !== SupportRequestType::Refund || ! $payment
+                    || ($payment->method === PaymentMethod::Sepay && $data['refund_method'] === RefundMethod::VnpayManual->value)) {
                     throw new BusinessException('REFUND_NOT_ALLOWED', 409);
                 }
                 if ((int) $data['refund_amount'] !== (int) $payment->amount) {

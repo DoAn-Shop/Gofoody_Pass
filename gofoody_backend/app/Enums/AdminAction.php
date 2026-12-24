@@ -21,4 +21,7 @@ enum AdminAction: string
     case PostHidden = 'post.hidden';
     case PostCommentHidden = 'post_comment.hidden';
     case BatchArchived = 'batch.archived'; // Lưu trữ lô (hiển thị "Lưu trữ lô"; không phải xóa vật lý)
+    case SepayNoted = 'sepay_receipt.noted';
+    case SepayResolved = 'sepay_receipt.resolved';
+    case SepayConfirmed = 'sepay_receipt.confirmed';
 }

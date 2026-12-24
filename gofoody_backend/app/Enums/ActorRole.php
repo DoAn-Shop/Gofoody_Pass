@@ -12,4 +12,5 @@ enum ActorRole: string
     case Shipper = 'shipper';
     case System = 'system';
     case Vnpay = 'vnpay';
+    case Sepay = 'sepay';
 }

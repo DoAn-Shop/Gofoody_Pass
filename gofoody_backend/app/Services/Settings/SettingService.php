@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class SettingService
@@ -44,9 +45,9 @@ class SettingService
     public const LABELS = [
         'store_name' => ['Tên cửa hàng', null], 'store_address' => ['Địa chỉ cửa hàng', null],
         'store_lat' => ['Vĩ độ', null], 'store_lng' => ['Kinh độ', null], 'store_hours' => ['Giờ mở cửa', null],
-        'shipping_base_fee' => ['Phí giao cơ bản', '₫'], 'shipping_free_km' => ['Số km phí', 'km'],
+        'shipping_base_fee' => ['Phí giao cơ bản', '₫'], 'shipping_free_km' => ['Số km đã gồm trong phí cơ bản', 'km'],
         'shipping_fee_per_km' => ['Phí mỗi km tiếp theo', '₫'], 'shipping_max_radius_km' => ['Bán kính giao tối đa', 'km'],
-        'shipping_free_threshold' => ['Giá miễn phí giao', '₫'], 'reserve_minutes_vnpay' => ['Thời gian giữ hàng VNPay', 'phút'],
+        'shipping_free_threshold' => ['Giá miễn phí giao', '₫'], 'reserve_minutes_vnpay' => ['Thời gian giữ hàng thanh toán trực tuyến', 'phút'],
         'auto_complete_hours' => ['Tự hoàn thành đơn sau khi giao', 'giờ'], 'expiry_warning_days' => ['Cảnh báo lô sắp hết hạn trước', 'ngày'],
         'store_policies' => ['Chính sách cửa hàng', null], 'recommendation_weights' => ['Trọng số gợi ý sản phẩm', null],
         'vip_silver_min_spend' => ['Chi tiêu tối thiểu hạng Bạc', '₫'], 'vip_gold_min_spend' => ['Chi tiêu tối thiểu hạng Vàng', '₫'],
@@ -73,7 +74,7 @@ class SettingService
             is_array($value) => 'đã cập nhật',
             $unit === '₫' => number_format((int) $value, 0, ',', '.').' ₫',
             $unit !== null => $value.' '.$unit,
-            default => \Illuminate\Support\Str::limit((string) $value, 80),
+            default => Str::limit((string) $value, 80),
         };
     }
 

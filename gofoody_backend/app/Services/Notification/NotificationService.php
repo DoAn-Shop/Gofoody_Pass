@@ -9,11 +9,10 @@ use App\Models\Notification;
 use App\Models\Order;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Money;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
-// Thông báo trong app cho khách. Bản ghi được tạo bên trong transaction đổi trạng thái của nơi gọi:
-// rollback thì mất cùng, retry transaction chạy lại từ đầu nên không trùng. Chỉ gửi cho chủ đơn; push FCM xem PushService.
 class NotificationService
 {
     // Chỉ các mốc khách cần biết. refund_pending không phải trạng thái đơn mà là đơn hủy/tiền về muộn còn nghĩa vụ hoàn.
@@ -38,6 +37,13 @@ class NotificationService
     public function refundPending(Order $order): void
     {
         $this->notifyOrder($order, 'refund_pending');
+    }
+
+    public function amountMismatch(Order $order, int $received): void
+    {
+        $this->notifyOrder($order, 'amount_mismatch',
+            $order->status === OrderStatus::PendingPayment ? 'amount_mismatch' : 'amount_mismatch_closed',
+            ['received' => Money::vnd($received), 'total' => Money::vnd($order->total)]);
     }
 
     // Kết quả duyệt/từ chối bài cộng đồng. Chỉ thông báo trong app, KHÔNG gửi push FCM.
@@ -88,13 +94,14 @@ class NotificationService
         return User::find($userId)?->notificationLocale() ?? 'vi';
     }
 
-    private function notifyOrder(Order $order, string $event): void
+    private function notifyOrder(Order $order, string $event, ?string $bodyKey = null, array $replace = []): void
     {
         $locale = $this->localeOf($order->user_id);
+        $bodyKey ??= ($order->payment_method->value === 'sepay' && in_array($event, ['refund_pending', 'payment_failed'], true) ? 'sepay_' : '').$event;
         $notification = new Notification([
             'type' => NotificationType::OrderStatus,
             'title' => __("api.notifications.{$event}.title", [], $locale),
-            'body' => __("api.notifications.{$event}.body", ['code' => $order->code], $locale),
+            'body' => __("api.notifications.{$bodyKey}.body", ['code' => $order->code] + $replace, $locale),
             // Chỉ định danh để mở chi tiết đơn; không lưu OTP, thanh toán hay lý do nội bộ.
             'data' => ['order_id' => $order->id, 'order_code' => $order->code, 'status' => $event],
         ]);

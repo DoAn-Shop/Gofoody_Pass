@@ -7,7 +7,6 @@ abstract final class OrderRoutes {
   static String detail(int id) => '$list/$id';
 }
 
-/// Chuỗi feature đơn hàng.
 abstract final class OrderStrings {
   static const title = Tr('Đơn hàng của tôi', 'My orders');
   static const tabPendingPayment = Tr('Chờ thanh toán', 'Awaiting payment');
@@ -40,7 +39,8 @@ abstract final class OrderStrings {
   static const qrBackHome = Tr('Về trang chính', 'Back to home');
   static const backToList = Tr('Về danh sách đơn', 'Back to orders');
   static Tr placedAt(String time) => Tr('Đặt lúc $time', 'Placed at $time');
-  static const refundPending = Tr('Đơn đã thanh toán sau khi bị hủy. Cửa hàng sẽ hoàn tiền cho bạn.', 'The order was paid after it was cancelled. The store will refund you.');
+  static const refundPendingExtra = Tr('Đơn có khoản chuyển thêm đang chờ hoàn. Cửa hàng sẽ hoàn lại khoản này, đơn của bạn vẫn được xử lý bình thường.', 'This order has an extra transfer awaiting refund. The store will return it, and your order continues as normal.');
+  static const refundPending = Tr('Cửa hàng đã nhận được tiền nhưng đơn không còn hiệu lực. Cửa hàng sẽ hoàn tiền cho bạn.', 'The store received your payment, but this order is no longer active. The store will refund you.');
   static Tr cancelReason(String reason) => Tr('Lý do hủy: $reason', 'Cancellation reason: $reason');
   static Tr cancelledAt(String time) => Tr('Hủy lúc $time', 'Cancelled at $time');
   static const items = Tr('Sản phẩm', 'Items');
@@ -106,6 +106,9 @@ abstract final class OrderStrings {
   static Tr payOrderHint(String code) => Tr('Thanh toán đơn $code qua VNPay', 'Pay for order $code with VNPay');
   static const payConfirmBody =
       Tr('Bạn muốn tiếp tục thanh toán đơn hàng này qua VNPay? Thao tác tiếp tục có thể tạo một lượt thanh toán mới.', 'Do you want to continue paying for this order with VNPay? Continuing may create a new payment attempt.');
+  static Tr payBidvHint(String code) => Tr('Thanh toán đơn $code qua BIDV (VietQR)', 'Pay for order $code with BIDV (VietQR)');
+  static const paySepayConfirmBody =
+      Tr('Bạn muốn tiếp tục thanh toán đơn hàng này qua BIDV (VietQR)?', 'Do you want to continue paying for this order with BIDV (VietQR)?');
   static const payConfirmKeep = Tr('Không', 'No');
   static const payConfirmGo = Tr('Tiếp tục thanh toán', 'Continue payment');
   static const backToDetail = Tr('Về chi tiết đơn', 'Back to order details');
@@ -158,6 +161,7 @@ abstract final class OrderStrings {
   static Tr paymentMethodLabel(String m) => switch (m) {
         'cod' => CheckoutStrings.cod,
         'vnpay' => CheckoutStrings.vnpay,
+        'sepay' => CheckoutStrings.sepay,
         _ => Tr(m),
       };
 }

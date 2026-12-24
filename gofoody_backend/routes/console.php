@@ -8,6 +8,7 @@ Schedule::command('orders:release-expired')->everyMinute()->withoutOverlapping(5
 Schedule::command('minigame:expire-attempts')->everyMinute()->withoutOverlapping(5);
 // Chưa có mốc auto_complete_enabled_at thì lệnh không tác động đơn nào.
 Schedule::command('orders:auto-complete')->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command('sepay:reconcile')->everyFiveMinutes()->withoutOverlapping(5);
 Schedule::command('batches:expire')->dailyAt('00:05')->withoutOverlapping(30);
 Schedule::command('model:prune')->dailyAt('03:00');
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:10');

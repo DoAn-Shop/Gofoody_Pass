@@ -2,22 +2,17 @@
 
 @section('title', 'Đăng nhập')
 
-{{-- Khung đăng nhập riêng cho Admin/Staff; không còn bộ chọn giao diện (trang dùng giao diện đã lưu trên trình duyệt, mặc định Sáng). --}}
 @push('head')
 @include('admin.auth._styles')
 @endpush
 
 @section('content')
-<main class="login-wrap">
-    <form method="POST" action="{{ route('admin.login.attempt') }}" class="card login-card" novalidate>
+<div class="login-split">
+@include('admin.auth._brand')
+<main class="login-main">
+    <form method="POST" action="{{ route('admin.login.attempt') }}" class="login-card" novalidate>
         @csrf
-        <div class="login-brand">
-            <span class="login-mark" aria-hidden="true">G</span>
-            <div>
-                <h1>GoFoody – Quản trị</h1>
-                <p class="muted">Dành cho nhân viên và quản trị viên cửa hàng.</p>
-            </div>
-        </div>
+        <div class="login-head"><h1>Đăng nhập</h1></div>
 
         @if (session('status'))
             <div class="flash flash-ok" role="status" data-testid="flash-status"><p>{{ session('status') }}</p></div>
@@ -38,10 +33,11 @@
         @enderror
 
         <button type="submit">Đăng nhập</button>
-        {{-- Quên mật khẩu qua liên kết email (Admin/Staff). --}}
-        <p class="login-foot login-foot-end"><a href="{{ route('admin.password.request') }}" data-testid="forgot-password-link">Quên mật khẩu?</a></p>
+
+        <p class="login-foot"><a href="{{ route('admin.password.request') }}" data-testid="forgot-password-link">Quên mật khẩu?</a></p>
     </form>
 </main>
+</div>
 <script>
     // Chặn bấm nhiều lần: mỗi lần gửi đều tốn một lượt của limiter login.
     document.querySelector('form').addEventListener('submit', function () {

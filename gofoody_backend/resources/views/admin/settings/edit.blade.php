@@ -1,4 +1,3 @@
-{{-- Cấu hình hệ thống. Chỉ admin. Form gửi đủ 18 key EDITABLE (gồm 3 ngưỡng VIP); key chỉ đọc không nằm trong form. --}}
 @extends('admin.layout')
 
 @section('title', 'Cấu hình hệ thống')
@@ -10,40 +9,39 @@
     // [name, nhãn, type, thuộc tính thêm, gợi ý]
     $groups = [
         'Cửa hàng' => [
-            ['store_name', 'Tên cửa hàng', 'text', 'maxlength=100', null],
-            ['store_address', 'Địa chỉ cửa hàng', 'text', 'maxlength=255', null],
-            ['store_lat', 'Vĩ độ', 'number', 'step=any min=-90 max=90', null],
-            ['store_lng', 'Kinh độ', 'number', 'step=any min=-180 max=180', null],
+            ['store_name', 'Tên cửa hàng', 'text', 'maxlength=100'],
+            ['store_address', 'Địa chỉ cửa hàng', 'text', 'maxlength=255'],
+            ['store_lat', 'Vĩ độ', 'number', 'step=any min=-90 max=90'],
+            ['store_lng', 'Kinh độ', 'number', 'step=any min=-180 max=180'],
         ],
         'Giao hàng (VNĐ, km)' => [
-            ['shipping_base_fee', 'Phí giao cơ bản', 'number', 'step=1 min=0 max=1000000', null],
-            ['shipping_free_km', 'Số km phí', 'number', 'step=1 min=0 max=100', null],
-            ['shipping_fee_per_km', 'Phí mỗi km tiếp theo', 'number', 'step=1 min=0 max=1000000', null],
-            ['shipping_max_radius_km', 'Bán kính giao tối đa', 'number', 'step=1 min=1 max=100', null],
-            ['shipping_free_threshold', 'Giá miễn phí giao', 'number', 'step=1 min=0 max=999999999', null],
+            ['shipping_base_fee', 'Phí giao cơ bản', 'number', 'step=1 min=0 max=1000000'],
+            ['shipping_free_km', 'Số km đã gồm trong phí cơ bản', 'number', 'step=1 min=0 max=100'],
+            ['shipping_fee_per_km', 'Phí mỗi km tiếp theo', 'number', 'step=1 min=0 max=1000000'],
+            ['shipping_max_radius_km', 'Bán kính giao tối đa', 'number', 'step=1 min=1 max=100'],
+            ['shipping_free_threshold', 'Giá miễn phí giao', 'number', 'step=1 min=0 max=999999999'],
         ],
         'Vận hành' => [
-            ['reserve_minutes_vnpay', 'Thời gian giữ hàng VNPay (phút)', 'number', 'step=1 min=5 max=60', null],
-            ['auto_complete_hours', 'Tự hoàn thành đơn sau khi giao (giờ)', 'number', 'step=1 min=1 max=720', 'Chỉ chạy khi đã bật lệnh tự hoàn thành.'],
-            ['expiry_warning_days', 'Cảnh báo lô sắp hết hạn trước (ngày)', 'number', 'step=1 min=1 max=90', null],
+            ['reserve_minutes_vnpay', 'Time giữ hàng thanh toán online (phút)', 'number', 'step=1 min=5 max=60'],
+            ['auto_complete_hours', 'Tự hoàn thành đơn sau khi giao (giờ)', 'number', 'step=1 min=1 max=720'],
+            ['expiry_warning_days', 'Cảnh báo lô sắp hết hạn trước (ngày)', 'number', 'step=1 min=1 max=90'],
         ],
         'Hạng thành viên VIP (VNĐ)' => [
-            ['vip_silver_min_spend', 'Chi tiêu tối thiểu hạng Bạc', 'number', 'step=1 min=1 max=999999999', null],
-            ['vip_gold_min_spend', 'Chi tiêu tối thiểu hạng Vàng', 'number', 'step=1 min=1 max=999999999', null],
-            ['vip_diamond_min_spend', 'Chi tiêu tối thiểu hạng Kim cương', 'number', 'step=1 min=1 max=999999999', null],
+            ['vip_silver_min_spend', 'Chi tiêu tối thiểu hạng Bạc', 'number', 'step=1 min=1 max=999999999'],
+            ['vip_gold_min_spend', 'Chi tiêu tối thiểu hạng Vàng', 'number', 'step=1 min=1 max=999999999'],
+            ['vip_diamond_min_spend', 'Chi tiêu tối thiểu hạng Kim cương', 'number', 'step=1 min=1 max=999999999'],
         ],
     ];
     // Một dòng ghi chú ngắn cho cả nhóm thay cho gợi ý dài dưới từng ô.
     $notes = [
-        'Vận hành' => 'Thời gian giữ hàng chỉ áp dụng cho đơn VNPay mới.',
+        'Vận hành' => 'Thời gian giữ hàng áp dụng cho đơn thanh toán trực tuyến mới.',
     ];
     $field = fn (string $name) => old($name, $values[$name] ?? '');
 @endphp
 
 @section('content')
-<div class="card">
-    <h1>Cấu hình hệ thống</h1>
-
+<div class="page">
+    <div class="page-head"><h1>Cấu hình hệ thống</h1></div>
     @foreach ((array) session('setting_warnings') as $warning)
         <div class="flash flash-error" role="status" data-testid="setting-warning"><p>{{ $warning }}</p></div>
     @endforeach
@@ -54,49 +52,45 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('admin.settings.update') }}" data-testid="settings-form" data-once>
+    <form class="settings-form" method="POST" action="{{ route('admin.settings.update') }}" data-testid="settings-form" data-once>
         @csrf
         @method('PUT')
-
-        @foreach ($groups as $title => $fields)
-            <fieldset class="form-section">
-                <legend><h2>{{ $title }}</h2></legend>
-                @if (isset($notes[$title]))<p class="muted form-section-note">{{ $notes[$title] }}</p>@endif
-                <div class="form-grid">
-                    @foreach ($fields as [$name, $label, $type, $attrs, $hint])
-                        <div>
-                            <label for="{{ $name }}">{{ $label }} *</label>
-                            <input type="{{ $type }}" id="{{ $name }}" name="{{ $name }}" value="{{ $field($name) }}" {!! $attrs !!} required
-                                @if ($hint || $errors->has($name)) aria-describedby="{{ $hint ? $name.'-hint' : '' }} {{ $errors->has($name) ? $name.'-error' : '' }}" @endif
-                                @error($name) aria-invalid="true" @enderror>
-                            @if ($hint)<p class="muted" id="{{ $name }}-hint">{{ $hint }}</p>@endif
-                            @error($name)<p class="error" id="{{ $name }}-error">{{ $message }}</p>@enderror
-                        </div>
-                    @endforeach
-                    @if ($title === 'Cửa hàng')
-                        @foreach (['open' => 'Giờ mở cửa', 'close' => 'Giờ đóng cửa'] as $part => $label)
-                            <div>
-                                <label for="store_hours_{{ $part }}">{{ $label }} *</label>
-                                <input type="time" id="store_hours_{{ $part }}" name="store_hours[{{ $part }}]" value="{{ old("store_hours.$part", $hours[$part] ?? '') }}" required
-                                    @error("store_hours.$part") aria-invalid="true" aria-describedby="store_hours_{{ $part }}-error" @enderror>
-                                @error("store_hours.$part")<p class="error" id="store_hours_{{ $part }}-error">{{ $message }}</p>@enderror
+        <div class="cols cols-even">
+            @foreach ($groups as $title => $fields)
+                <fieldset class="card">
+                    <legend><h2>{{ $title }}</h2></legend>
+                    @if (isset($notes[$title]))<p class="muted">{{ $notes[$title] }}</p>@endif
+                    <div @class(['form-grid', 'operation-fields' => $title === 'Vận hành'])>
+                        @foreach ($fields as [$name, $label, $type, $attrs])
+                            <div @class(['field-wide' => in_array($name, ['store_name', 'store_address'], true)])>
+                                <label for="{{ $name }}">{{ $label }} *</label>
+                                @if ($name === 'store_address')
+                                    <textarea id="{{ $name }}" name="{{ $name }}" rows="2" {!! $attrs !!} required
+                                        @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>{{ $field($name) }}</textarea>
+                                @else
+                                    <input type="{{ $type }}" id="{{ $name }}" name="{{ $name }}" value="{{ $field($name) }}" {!! $attrs !!} required
+                                        @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
+                                @endif
+                                @error($name)<p class="error" id="{{ $name }}-error">{{ $message }}</p>@enderror
                             </div>
                         @endforeach
-                    @endif
-                </div>
-            </fieldset>
-        @endforeach
-
-        <fieldset class="form-section">
-            <legend><h2>Chính sách cửa hàng</h2></legend>
-            <label for="store_policies">Nội dung chính sách *</label>
-            <textarea id="store_policies" name="store_policies" rows="8" maxlength="5000" required @error('store_policies') aria-describedby="store_policies-error" @enderror @error('store_policies') aria-invalid="true" @enderror>{{ $field('store_policies') }}</textarea>
-            @error('store_policies')<p class="error" id="store_policies-error">{{ $message }}</p>@enderror
-        </fieldset>
-
-        <fieldset class="form-section">
+                        @if ($title === 'Cửa hàng')
+                            @foreach (['open' => 'Giờ mở cửa', 'close' => 'Giờ đóng cửa'] as $part => $label)
+                                <div>
+                                    <label for="store_hours_{{ $part }}">{{ $label }} *</label>
+                                    <input type="time" id="store_hours_{{ $part }}" name="store_hours[{{ $part }}]" value="{{ old("store_hours.$part", $hours[$part] ?? '') }}" required
+                                        @error("store_hours.$part") aria-invalid="true" aria-describedby="store_hours_{{ $part }}-error" @enderror>
+                                    @error("store_hours.$part")<p class="error" id="store_hours_{{ $part }}-error">{{ $message }}</p>@enderror
+                                </div>
+                            @endforeach
+                        @endif
+                    </div>
+                </fieldset>
+            @endforeach
+        </div>
+        <fieldset class="card">
             <legend><h2>Trọng số gợi ý sản phẩm</h2></legend>
-            <p class="muted form-section-note" id="weights-hint">Mỗi trọng số từ 0 đến 1, tổng bằng 1. Dùng cho mục “Gợi ý cho bạn” ở trang chủ app.</p>
+            <p class="muted" id="weights-hint">Mỗi trọng số từ 0 đến 1, tổng bằng 1. Dùng cho mục “Gợi ý cho bạn” ở trang chủ app.</p>
             <div class="form-grid">
                 @foreach (['category' => 'Danh mục quan tâm', 'purchase' => 'Đã mua', 'favorite_view' => 'Yêu thích/đã xem', 'popularity' => 'Phổ biến'] as $key => $label)
                     <div>
@@ -109,10 +103,13 @@
             </div>
             @error('recommendation_weights')<p class="error" data-testid="weights-error">{{ $message }}</p>@enderror
         </fieldset>
-
-        <div class="actions">
-            <button type="submit" @disabled($missing)>Lưu cấu hình</button>
-        </div>
+        <fieldset class="card">
+            <legend><h2>Chính sách cửa hàng</h2></legend>
+            <label for="store_policies">Nội dung chính sách *</label>
+            <textarea id="store_policies" name="store_policies" rows="8" maxlength="5000" required @error('store_policies') aria-describedby="store_policies-error" @enderror @error('store_policies') aria-invalid="true" @enderror>{{ $field('store_policies') }}</textarea>
+            @error('store_policies')<p class="error" id="store_policies-error">{{ $message }}</p>@enderror
+        </fieldset>
+        @include('admin._save-bar', ['submit' => 'Lưu cấu hình', 'saveDisabled' => $missing])
     </form>
 </div>
 @endsection

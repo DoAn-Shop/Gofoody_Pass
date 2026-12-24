@@ -3,21 +3,25 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Exceptions\BusinessException;
+use App\Http\Controllers\Admin\Concerns\RunsBulkAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AdjustBatchRequest;
 use App\Http\Requests\Admin\ArchiveBatchRequest;
 use App\Http\Requests\Admin\BatchIndexRequest;
+use App\Http\Requests\Admin\BulkSelectionRequest;
 use App\Http\Requests\Admin\StoreBatchRequest;
 use App\Models\Batch;
 use App\Models\Product;
 use App\Services\Inventory\InventoryService;
 use App\Services\Settings\SettingService;
+use App\Support\AdminList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
-// Lô hàng (nhập, điều chỉnh, khóa) trên web quản trị. Mọi thay đổi tồn đi qua InventoryService; route khóa/mở khóa/điều chỉnh gắn role:admin.
 class BatchController extends Controller
 {
+    use RunsBulkAction;
+
     public function __construct(private readonly InventoryService $inventory, private readonly SettingService $settings) {}
 
     public function index(BatchIndexRequest $request): View
@@ -84,7 +88,18 @@ class BatchController extends Controller
             return back()->withErrors(['batch' => $e->getMessage()])->with('error_code', $e->errorCode);
         }
 
-        return redirect()->route('admin.batches.index')->with('status', __('api.batch.archived', ['code' => $archived->batch_code]));
+        return AdminList::redirect('admin.batches.index')->with('status', __('api.batch.archived', ['code' => $archived->batch_code]));
+    }
+
+    public function bulkArchive(BulkSelectionRequest $request): RedirectResponse
+    {
+        $expected = $request->validated('batches');
+        $ids = array_keys($expected);
+        // Mã lô chỉ duy nhất trong một sản phẩm nên kèm tên sản phẩm.
+        $labels = Batch::with(['product' => fn ($q) => $q->withTrashed()])->findMany($ids)->mapWithKeys(fn ($b) => [$b->id => $b->batch_code.' – '.$b->product->name_vi]);
+
+        return $this->runBulk('admin.batches.index', $ids, $labels,
+            fn (int $id) => $this->inventory->archive(Batch::findOrFail($id), $request->user(), (int) $expected[$id]), 'api.batch.bulk_archived');
     }
 
     private function setLocked(int $batch, bool $locked, string $message): RedirectResponse

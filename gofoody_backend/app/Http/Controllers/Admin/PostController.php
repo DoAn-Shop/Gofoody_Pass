@@ -13,7 +13,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-// Kiểm duyệt bài cộng đồng, staff + admin. Chuyển trạng thái nằm ở PostService (khóa dòng, nhật ký, thông báo).
 class PostController extends Controller
 {
     public function __construct(private readonly PostService $posts) {}
@@ -27,7 +26,7 @@ class PostController extends Controller
             'posts' => Post::with(['user' => fn ($q) => $q->withTrashed()->select('id', 'name')])
                 ->withCount(['reports as pending_report_count' => fn ($q) => $q->where('status', PostReportStatus::Pending)])
                 ->when($status, fn ($q) => $q->where('status', $status))
-                ->latest('id')->paginate(20)->withQueryString(),
+                ->latest('id')->paginate(20)->appends(['status' => $status?->value]),
             'status' => $status,
         ]);
     }

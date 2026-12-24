@@ -1,4 +1,3 @@
-{{-- Chat hỗ trợ khách hàng. Dữ liệu tin nằm ở Firestore: Blade không in nội dung chat, JS tải sau khi có phiên Firebase. --}}
 @extends('admin.layout')
 
 @section('title', 'Chat hỗ trợ')
@@ -7,9 +6,9 @@
 <style>
     .chat-notice { max-width: 560px; }
     .chat-notice p { margin: 0 0 12px; }
-    .chat-banner { background: var(--surface); border: 1px solid var(--warn-border); border-left-width: 4px; border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
-    .chat-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 166px); min-height: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-    @media (min-width: 769px) { .chat-banner:not([hidden]) + .chat-layout { height: calc(100vh - 232px); } } /* +56px topbar */
+    .chat-banner { background: var(--surface); border: 1px solid var(--warn-border); border-left-width: 4px; border-radius: var(--radius-card); padding: 10px 14px; margin: 0 0 12px; }
+    .chat-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 172px); min-height: 480px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
+    @media (min-width: 769px) { .chat-banner:not([hidden]) + .chat-layout { height: calc(100vh - 238px); } }
     .chat-layout[hidden], .chat-pane[hidden] { display: none; }
     .chat-list { border-right: 1px solid var(--border); overflow-y: auto; min-height: 0; }
     .chat-list ul { list-style: none; margin: 0; padding: 0; }
@@ -23,7 +22,7 @@
     .chat-room.has-unread .chat-room-name, .chat-room.has-unread .chat-room-preview { font-weight: 700; color: var(--text); }
     .chat-room-time { flex: none; font-size: 12px; }
     .chat-room-preview { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chat-badge { flex: none; min-width: 22px; padding: 1px 7px; border-radius: 11px; background: var(--badge-bg); color: var(--on-badge); font-size: 12px; font-weight: 700; text-align: center; }
+    .chat-badge { flex: none; min-width: 22px; padding: 1px 7px; border-radius: var(--radius-badge); background: var(--badge-bg); color: var(--on-badge); font-size: 12px; font-weight: 700; text-align: center; }
     .chat-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
     .chat-head { padding: 12px 18px; border-bottom: 1px solid var(--border); }
     .chat-head h2 { margin: 0; font-size: 17px; color: var(--text-strong); overflow-wrap: anywhere; }
@@ -31,10 +30,10 @@
     .chat-messages { flex: 1; list-style: none; margin: 0; padding: 16px 18px; overflow-y: auto; min-height: 0; }
     .chat-msg { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 12px; }
     .chat-msg.mine { align-items: flex-end; }
-    .chat-bubble { max-width: min(70%, 560px); padding: 9px 13px; border-radius: 12px; background: var(--bubble-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-bubble { max-width: min(70%, 560px); padding: 9px 13px; border-radius: var(--radius-card); background: var(--bubble-bg); white-space: pre-wrap; overflow-wrap: anywhere; }
     .chat-msg.mine .chat-bubble { background: var(--accent); color: var(--on-accent); }
     .chat-meta { font-size: 12px; margin-top: 3px; }
-    .chat-img-link { display: block; max-width: min(70%, 360px); margin-bottom: 4px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    .chat-img-link { display: block; max-width: min(70%, 360px); margin-bottom: 4px; border-radius: var(--radius-card); overflow: hidden; border: 1px solid var(--border); }
     /* Khung cố định trước khi ảnh tải: chiều cao không đổi → không đẩy tin mới khỏi đáy khung cuộn. */
     .chat-img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--bubble-bg); }
     .chat-img-error { font-size: 13px; font-style: italic; }
@@ -43,7 +42,7 @@
     .chat-actions { display: flex; gap: 8px; }
     .chat-warn { margin: 0 18px 8px; }
     .chat-form { padding: 12px 18px; border-top: 1px solid var(--border); }
-    .chat-form textarea { width: 100%; min-height: 64px; max-height: 180px; padding: 10px 12px; border: 1px solid var(--border-control); border-radius: 8px; font: inherit; background: var(--surface); color: var(--text); resize: vertical; }
+    .chat-form textarea { width: 100%; min-height: 64px; max-height: 180px; padding: 10px 12px; border: 1px solid var(--border-control); border-radius: var(--radius-control); font: inherit; background: var(--surface); color: var(--text); resize: vertical; }
     .chat-form textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     .chat-form-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; }
     .chat-form button:disabled { opacity: .55; cursor: not-allowed; }
@@ -60,7 +59,8 @@
 @endpush
 
 @section('content')
-<h1>Chat hỗ trợ</h1>
+<div class="page chat-page">
+<div class="page-head"><h1>Chat hỗ trợ</h1></div>
 
 @php($firebaseWeb = config('services.firebase_web'))
 @if (collect($firebaseWeb)->contains(fn ($value) => blank($value)))
@@ -69,7 +69,7 @@
         <p class="muted">Quản trị hệ thống cần điền các biến <code>FIREBASE_PROJECT_ID</code>, <code>FIREBASE_WEB_API_KEY</code>, <code>FIREBASE_WEB_APP_ID</code>, <code>FIREBASE_MESSAGING_SENDER_ID</code>.</p>
     </div>
 @else
-    {{-- Cloud/thư mục chỉ để JS kiểm URL ảnh trước khi hiện (cùng mẫu với Rules); đều là phần công khai của URL ảnh. --}}
+
     <div id="admin-chat" data-config="{{ json_encode($firebaseWeb) }}" data-token-url="{{ route('admin.firebase-token') }}"
         data-image-url="{{ route('admin.chat.images') }}" data-csrf="{{ csrf_token() }}"
         data-image-cloud="{{ config('gofoody.cloudinary.cloud_name') }}" data-image-root="{{ config('gofoody.cloudinary.folder') }}">
@@ -122,4 +122,5 @@
     </div>
     <script type="module" src="{{ asset('js/admin-chat.js') }}"></script>
 @endif
+</div>
 @endsection

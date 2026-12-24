@@ -1,48 +1,30 @@
-{{-- Quản lý ảnh sản phẩm: upload từng ảnh, tối đa 5, chọn ảnh chính, gỡ ảnh (giữ tệp Cloudinary). --}}
-<section class="card form-card" data-testid="product-image-manager">
-    <h2>Ảnh ({{ $product->images->count() }}/{{ $maxImages }})</h2>
-
-    @error('image')
-        <div class="flash flash-error" role="alert" data-testid="image-error"><p>{{ $message }}</p></div>
-    @enderror
-
-    @if ($product->images->count() < $maxImages)
-        {{-- Kiểm dung lượng ngay ở trình duyệt: file vượt post_max_size của PHP sẽ không tới được Form Request. --}}
-        <form method="POST" action="{{ route('admin.products.images.store', $product->id) }}" enctype="multipart/form-data" data-testid="image-upload-form" data-once>
-            @csrf
-            <label for="image">Thêm một ảnh (jpg, png, webp, tối đa 5 MB)</label>
-            <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" required onchange="this.setCustomValidity(this.files[0] && this.files[0].size > 5 * 1024 * 1024 ? 'Ảnh không được lớn hơn 5 MB.' : ''); this.reportValidity()">
-            <div class="actions">
-                <button type="submit">Tải ảnh lên</button>
-            </div>
-        </form>
-    @else
-        <p class="muted" data-testid="image-limit-note">Đã đủ {{ $maxImages }} ảnh. Gỡ bớt một ảnh để thêm ảnh mới.</p>
-    @endif
-
-    @if ($product->images->isEmpty())
-        <p class="empty" data-testid="images-empty">Chưa có ảnh. Ảnh đầu tiên tự động là ảnh chính.</p>
-    @else
-        <ul class="image-grid" data-testid="image-list">
-            @foreach ($product->images as $image)
-                <li>
-                    <img src="{{ $image->url }}" alt="Ảnh {{ $loop->iteration }} của {{ $product->name_vi }}" loading="lazy">
-                    @if ($image->is_primary)
-                        <span class="pill" data-testid="primary-badge">Ảnh chính</span>
-                    @else
-                        <form method="POST" action="{{ route('admin.product-images.primary', $image->id) }}" data-testid="image-primary-form">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="outline" aria-label="Đặt ảnh {{ $loop->iteration }} làm ảnh chính">Đặt làm ảnh chính</button>
-                        </form>
-                    @endif
-                    <form method="POST" action="{{ route('admin.product-images.destroy', $image->id) }}" data-testid="image-delete-form" onsubmit="return confirm('Gỡ ảnh này khỏi sản phẩm? Tệp vẫn được lưu trên Cloudinary.')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="outline" aria-label="Gỡ ảnh {{ $loop->iteration }}">Gỡ ảnh</button>
-                    </form>
-                </li>
-            @endforeach
-        </ul>
-    @endif
-</section>
+@php
+    $maxImages = \App\Services\Catalog\ProductImageService::MAX_IMAGES;
+    $images = $product?->images ?? collect();
+    $primaryId = ($images->firstWhere('id', old('primary_image')) ?? $images->firstWhere('is_primary', true))?->id;
+    $imageErrors = [...$errors->get('images'), ...collect($errors->get('images.*'))->flatten(), ...$errors->get('primary_image'), ...collect($errors->get('remove_images.*'))->flatten()];
+@endphp
+<fieldset class="card" data-image-fields data-testid="product-image-fields">
+    <legend class="sec-head"><h2>Ảnh sản phẩm</h2><p data-image-count>{{ $images->count() }} / {{ $maxImages }} ảnh</p></legend>
+    @include('admin._image-errors')
+    <div class="tiles">
+        @if ($images->isNotEmpty())
+            <ul role="list" data-testid="image-list" aria-label="Ảnh hiện có">
+                @foreach ($images as $image)
+                    <li class="tile">
+                        <img src="{{ $image->url }}" alt="Ảnh {{ $loop->iteration }} của {{ $product->name_vi }}" loading="lazy">
+                        <p class="tile-tags"><span class="pill when-main">Ảnh chính</span><span class="pill pill-muted when-sub">Ảnh phụ</span><span class="pill pill-danger when-removed">Sẽ gỡ khi lưu</span></p>
+                        <div class="tile-actions">
+                            <label class="tile-btn set-main"><input type="radio" name="primary_image" value="{{ $image->id }}" aria-label="Đặt ảnh {{ $loop->iteration }} làm ảnh chính" @checked($image->id === $primaryId)>Đặt chính</label>
+                            <label class="tile-btn"><input type="checkbox" name="remove_images[]" value="{{ $image->id }}" aria-label="Gỡ ảnh {{ $loop->iteration }}" data-image-remove @checked(in_array($image->id, (array) old('remove_images', [])))><span class="when-kept">Gỡ ảnh</span><span class="when-removed">Giữ lại</span></label>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+        @include('admin._image-input', ['id' => 'images', 'name' => 'images[]', 'label' => 'Chọn thêm ảnh', 'maxCount' => $maxImages, 'multiple' => true])
+    </div>
+    <p class="error" id="images-problem" role="alert" data-image-error hidden></p>
+    <p class="note" id="images-hint">JPG, PNG hoặc WebP, tối đa {{ $maxImages }} ảnh, mỗi ảnh không quá {{ \App\Services\Media\CloudinaryService::MAX_MB }} MB. Thêm, gỡ và đổi ảnh chính chỉ áp dụng khi bạn bấm lưu.
+        @if ($images->isNotEmpty()) Tệp vẫn được lưu trên Cloudinary. Nếu gỡ ảnh chính mà không chọn ảnh khác, ảnh đầu tiên còn lại sẽ là ảnh chính.@endif</p>
+</fieldset>

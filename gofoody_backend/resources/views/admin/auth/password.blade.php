@@ -7,21 +7,19 @@
 
 @section('title', $heading)
 
-{{-- Đặt lại mật khẩu hoặc nhận lời mời. URL chứa chữ ký: không gửi Referer ra ngoài. Không nêu lý do liên kết hỏng (sai/hết hạn/đã dùng/bị khóa). --}}
 @push('head')
 <meta name="referrer" content="no-referrer">
 @include('admin.auth._styles')
 @endpush
 
 @section('content')
-<main class="login-wrap">
-    <div class="card login-card">
-        <div class="login-brand">
-            <span class="login-mark" aria-hidden="true">G</span>
-            <div>
-                <h1>{{ $heading }}</h1>
-                @if ($account)<p class="muted">{{ $account->email }}</p>@endif
-            </div>
+<div class="login-split">
+@include('admin.auth._brand')
+<main class="login-main">
+    <div class="login-card">
+        <div class="login-head">
+            <h1>{{ $heading }}</h1>
+            @if ($account)<p class="muted">{{ $account->email }}</p>@endif
         </div>
 
         @if (! $account)
@@ -66,4 +64,5 @@
         @endif
     </div>
 </main>
+</div>
 @endsection

@@ -10,26 +10,32 @@ use App\Http\Controllers\Admin\ChatImageController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FirebaseController;
+use App\Http\Controllers\Admin\MinigameController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PostController;
 use App\Http\Controllers\Admin\PostReportController;
 use App\Http\Controllers\Admin\ProductController;
-use App\Http\Controllers\Admin\MinigameController;
-use App\Http\Controllers\Admin\ProductImageController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\ReviewReportController;
+use App\Http\Controllers\Admin\SepayReceiptController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\StockMovementController;
 use App\Http\Controllers\Admin\SupportRequestController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Middleware\DenyFraming;
+use App\Http\Middleware\RememberAdminList;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
-});
+    $apk = (string) config('gofoody.android_apk_url');
 
-// Web quản trị.
+    // Chỉ nhận https hoặc đường dẫn nội bộ; "//máy-khác" và "/\máy-khác" là địa chỉ ngoài.
+    $https = str_starts_with(strtolower($apk), 'https://') && filter_var($apk, FILTER_VALIDATE_URL);
+    $local = preg_match('#\A/(?![/\\\\])\S*\z#', $apk);
+
+    return view('landing', ['apkUrl' => $https || $local ? $apk : null]);
+})->withoutMiddleware('web');
+
 Route::prefix('admin')->name('admin.')->middleware(DenyFraming::class)->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -54,7 +60,7 @@ Route::prefix('admin')->name('admin.')->middleware(DenyFraming::class)->group(fu
     Route::get('/firebase-token', [FirebaseController::class, 'token'])
         ->middleware(['no-store', 'auth', 'account.active', 'role:staff,admin', 'throttle:10,1,admin-firebase-token'])->name('firebase-token');
 
-    Route::middleware(['auth', 'account.active', 'role:staff,admin', 'cache.headers:private;no_store'])->group(function () {
+    Route::middleware(['auth', 'account.active', 'role:staff,admin', 'cache.headers:private;no_store', RememberAdminList::class])->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order}', [OrderController::class, 'show'])
@@ -76,6 +82,16 @@ Route::prefix('admin')->name('admin.')->middleware(DenyFraming::class)->group(fu
             ->where('id', '[1-9][0-9]{0,17}')->name('support-requests.update');
         Route::post('/support-requests/{id}/confirm-refund', [SupportRequestController::class, 'confirmRefund'])
             ->where('id', '[1-9][0-9]{0,17}')->middleware('role:admin')->name('support-requests.confirm-refund');
+        // Đối soát SePay: staff và admin xem, ghi chú; chỉ admin kết luận.
+        Route::get('/sepay-receipts', [SepayReceiptController::class, 'index'])->name('sepay-receipts.index');
+        Route::get('/sepay-receipts/{event}', [SepayReceiptController::class, 'show'])
+            ->where('event', '[1-9][0-9]{0,17}')->name('sepay-receipts.show');
+        Route::post('/sepay-receipts/{event}/note', [SepayReceiptController::class, 'note'])
+            ->where('event', '[1-9][0-9]{0,17}')->name('sepay-receipts.note');
+        Route::post('/sepay-receipts/{event}/confirm', [SepayReceiptController::class, 'confirm'])
+            ->where('event', '[1-9][0-9]{0,17}')->middleware('role:admin')->name('sepay-receipts.confirm');
+        Route::post('/sepay-receipts/{event}/resolve', [SepayReceiptController::class, 'resolve'])
+            ->where('event', '[1-9][0-9]{0,17}')->middleware('role:admin')->name('sepay-receipts.resolve');
         // Lô hàng + lịch sử kho: staff xem và nhập; chỉ admin khóa/mở khóa/điều chỉnh.
         Route::get('/batches', [BatchController::class, 'index'])->name('batches.index');
         Route::get('/batches/create', [BatchController::class, 'create'])->name('batches.create');
@@ -106,14 +122,14 @@ Route::prefix('admin')->name('admin.')->middleware(DenyFraming::class)->group(fu
         Route::middleware('role:admin')->group(function () {
             Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
             Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+            Route::delete('/products/bulk', [ProductController::class, 'bulkDestroy'])->name('products.bulk-destroy');
+            Route::patch('/products/bulk/visibility', [ProductController::class, 'bulkHide'])->name('products.bulk-visibility');
+            Route::delete('/batches/bulk', [BatchController::class, 'bulkArchive'])->name('batches.bulk-archive');
             Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->where('product', '[1-9][0-9]{0,17}')->name('products.edit');
             Route::put('/products/{product}', [ProductController::class, 'update'])->where('product', '[1-9][0-9]{0,17}')->name('products.update');
             Route::delete('/products/{product}', [ProductController::class, 'destroy'])->where('product', '[1-9][0-9]{0,17}')->name('products.destroy');
             Route::patch('/products/{product}/visibility', [ProductController::class, 'visibility'])->where('product', '[1-9][0-9]{0,17}')->name('products.visibility');
             Route::patch('/products/{product}/restore', [ProductController::class, 'restore'])->where('product', '[1-9][0-9]{0,17}')->name('products.restore');
-            Route::post('/products/{product}/images', [ProductImageController::class, 'store'])->where('product', '[1-9][0-9]{0,17}')->name('products.images.store');
-            Route::delete('/product-images/{image}', [ProductImageController::class, 'destroy'])->where('image', '[1-9][0-9]{0,17}')->name('product-images.destroy');
-            Route::patch('/product-images/{image}/primary', [ProductImageController::class, 'primary'])->where('image', '[1-9][0-9]{0,17}')->name('product-images.primary');
             // Danh mục + ảnh: chỉ admin, kể cả GET.
             Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
             Route::get('/categories/create', [CategoryController::class, 'create'])->name('categories.create');
@@ -123,8 +139,6 @@ Route::prefix('admin')->name('admin.')->middleware(DenyFraming::class)->group(fu
             Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->where('category', '[1-9][0-9]{0,17}')->name('categories.destroy');
             Route::patch('/categories/{category}/visibility', [CategoryController::class, 'visibility'])->where('category', '[1-9][0-9]{0,17}')->name('categories.visibility');
             Route::patch('/categories/{category}/restore', [CategoryController::class, 'restore'])->where('category', '[1-9][0-9]{0,17}')->name('categories.restore');
-            Route::post('/categories/{category}/image', [CategoryController::class, 'storeImage'])->where('category', '[1-9][0-9]{0,17}')->name('categories.image.store');
-            Route::delete('/categories/{category}/image', [CategoryController::class, 'destroyImage'])->where('category', '[1-9][0-9]{0,17}')->name('categories.image.destroy');
             // Tài khoản: chỉ admin, kể cả GET. Chỉ sửa được nhân viên/shipper; không tạo admin.
             Route::get('/users', [UserController::class, 'index'])->name('users.index');
             Route::get('/users/create', [UserController::class, 'create'])->name('users.create');

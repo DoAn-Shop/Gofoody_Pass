@@ -1,11 +1,11 @@
 <?php
 
-// Menu web quản trị: nguồn duy nhất cho sidebar và breadcrumb trong admin/layout.blade.php.
 // Chỉ trỏ tới route GET đã có. 'admin' => true: chỉ hiện cho Gate admin; route vẫn kiểm role:admin ở backend.
-// 'active': mẫu routeIs() đánh dấu mục đang chọn (gồm trang con: xem, sửa, tạo). Không gọi route() ở đây vì config nạp trước routes.
+// 'active': mẫu routeIs() (một chuỗi hoặc mảng) đánh dấu mục đang chọn (gồm trang con: xem, sửa, tạo). Không gọi route() ở đây vì config nạp trước routes.
 return [
     ['label' => 'Tổng quan', 'icon' => 'home', 'route' => 'admin.dashboard', 'active' => 'admin.dashboard'],
-    ['label' => 'Đơn hàng', 'icon' => 'receipt', 'route' => 'admin.orders.index', 'active' => 'admin.orders.*'],
+
+    ['label' => 'Đơn hàng', 'icon' => 'receipt', 'route' => 'admin.orders.index', 'active' => ['admin.orders.*', 'admin.sepay-receipts.*']],
     ['key' => 'support', 'label' => 'Hỗ trợ khách hàng', 'icon' => 'headset', 'items' => [
         ['label' => 'Chat hỗ trợ', 'route' => 'admin.chat', 'active' => 'admin.chat'],
         ['label' => 'Yêu cầu hỗ trợ', 'route' => 'admin.support-requests.index', 'active' => 'admin.support-requests.*'],

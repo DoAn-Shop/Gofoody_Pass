@@ -13,7 +13,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-// Quản lý mã giảm giá trên web quản trị, chỉ admin. Luôn scope=all, category_id=null. Đã có đơn
 // tham chiếu thì khóa code/type/value/starts_at. Mọi thao tác ghi khóa dòng coupons trước, cùng khóa mà đặt đơn
 // (CouponService::evaluate lock) giữ trước khi tạo order: hai bên chạy lần lượt, kiểm "đã có đơn" dưới khóa là chính xác.
 class AdminCouponService
@@ -92,6 +91,10 @@ class AdminCouponService
     {
         return DB::transaction(function () use ($id, $active) {
             $coupon = Coupon::lockForUpdate()->findOrFail($id);
+            if ($active && $coupon->owner_user_id !== null) {
+                throw new BusinessException('COUPON_PERSONAL_LOCKED', 409);
+            }
+
             $coupon->update(['is_active' => $active]);
 
             return $coupon;

@@ -7,13 +7,12 @@ use App\Models\Category;
 use App\Services\Media\CloudinaryService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\File\File;
 use Throwable;
 
-// Quản lý danh mục trên web quản trị. Ẩn = is_active false, không đổi is_active của SP; xóa = xóa mềm; không có xóa cứng.
 class AdminCategoryService
 {
     public function __construct(private CloudinaryService $cloudinary) {}
@@ -39,7 +38,7 @@ class AdminCategoryService
     public function create(array $data): Category
     {
         try {
-            return Category::create([...$data, 'slug' => $this->uniqueSlug($data['name_vi']), 'is_active' => false]);
+            return Category::create([...Arr::except($data, ['image', 'remove_image']), 'slug' => $this->uniqueSlug($data['name_vi']), 'is_active' => false]);
         } catch (UniqueConstraintViolationException) {
             // Hai lượt tạo cùng tên song song cùng thấy slug còn trống.
             throw ValidationException::withMessages(['name_vi' => __('api.category.slug_conflict')]);
@@ -48,12 +47,27 @@ class AdminCategoryService
 
     public function update(int $id, array $data): Category
     {
-        return DB::transaction(function () use ($id, $data) {
-            $category = Category::lockForUpdate()->findOrFail($id);
-            $category->update($data);
+        $file = $data['image'] ?? null;
+        $image = empty($data['remove_image']) ? [] : ['image_url' => null, 'image_public_id' => null];
+        if ($file) {
+            Category::findOrFail($id); // danh mục đã xóa không tốn một lượt upload
+            $uploaded = $this->cloudinary->upload($file, 'categories/'.$id);
+            $image = ['image_url' => $uploaded['url'], 'image_public_id' => $uploaded['public_id']];
+        }
 
-            return $category;
-        });
+        try {
+            return DB::transaction(function () use ($id, $data, $image) {
+                $category = Category::lockForUpdate()->findOrFail($id);
+                $category->update([...Arr::except($data, ['image', 'remove_image']), ...$image]);
+
+                return $category;
+            });
+        } catch (Throwable $e) {
+            if ($file) {
+                $this->cloudinary->discard($uploaded['public_id']);
+            }
+            throw $e;
+        }
     }
 
     public function setVisibility(int $id, bool $visible): Category
@@ -96,36 +110,6 @@ class AdminCategoryService
     }
 
     // Upload ngoài transaction để không giữ khóa CSDL trong lúc chờ mạng; upload lỗi thì chưa đụng ảnh cũ.
-    // shortcut: tệp cũ không còn tham chiếu vẫn nằm trên Cloudinary và tốn dung lượng, cần dọn định kỳ khi dung lượng hoặc chi phí đáng kể.
-    public function setImage(int $id, File $file): Category
-    {
-        $uploaded = $this->cloudinary->upload($file, 'categories/'.$id);
-
-        try {
-            return DB::transaction(function () use ($id, $uploaded) {
-                $category = Category::lockForUpdate()->findOrFail($id);
-                $category->update(['image_url' => $uploaded['url'], 'image_public_id' => $uploaded['public_id']]);
-
-                return $category;
-            });
-        } catch (Throwable $e) {
-            $this->cloudinary->discard($uploaded['public_id']);
-            throw $e;
-        }
-    }
-
-    // Chỉ gỡ liên kết, không gọi Cloudinary (nhất quán với ảnh sản phẩm).
-    public function removeImage(int $id): Category
-    {
-        return DB::transaction(function () use ($id) {
-            $category = Category::lockForUpdate()->findOrFail($id);
-            $category->update(['image_url' => null, 'image_public_id' => null]);
-
-            return $category;
-        });
-    }
-
-    // Cột slug tối đa 120: chừa chỗ cho hậu tố -n.
     private function uniqueSlug(string $name): string
     {
         $base = Str::limit(Str::slug($name), 110, '') ?: 'danh-muc';

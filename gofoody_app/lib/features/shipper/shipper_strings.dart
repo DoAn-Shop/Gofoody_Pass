@@ -12,7 +12,6 @@ abstract final class ShipperRoutes {
   static const help = '$home/help';
 }
 
-/// Chuỗi khu tài khoản shipper (app shipper chỉ tiếng Việt).
 abstract final class ShipperAccountStrings {
   static const menu = 'Mở menu tài khoản';
   static const role = 'Shipper';
@@ -63,13 +62,12 @@ abstract final class ShipperAccountStrings {
     ),
     (
       'Thu tiền COD',
-      'Chỉ thu đúng số tiền app ghi "Cần thu khách". Đơn VNPay đã thanh toán thì không thu tiền mặt. '
+      'Chỉ thu đúng số tiền app ghi "Cần thu khách". Đơn đã thanh toán trực tuyến thì không thu tiền mặt. '
           'Nếu app báo chưa xác định trạng thái thanh toán, liên hệ cửa hàng trước khi thu.',
     ),
   ];
 }
 
-/// Chuỗi app shipper.
 abstract final class ShipperStrings {
   static const tabActive = 'Đang giao';
   static const tabHistory = 'Lịch sử';
@@ -89,7 +87,7 @@ abstract final class ShipperStrings {
   static String cashCollectedAt(String time) => 'Ghi nhận lúc $time';
   static const cashNotCollected = 'Không thu tiền';
   static const cashNotCollectedHint = 'Đơn không giao thành công';
-  static const cashPrepaid = 'Đã thanh toán qua VNPay';
+  static const cashPrepaid = 'Đã thanh toán trực tuyến';
   static const cashPrepaidHint = 'Không cần thu tiền mặt';
   static const cashUnknown = 'Chưa xác định trạng thái thanh toán';
   static const cashUnknownHint = 'Liên hệ cửa hàng trước khi thu tiền';
@@ -107,6 +105,7 @@ abstract final class ShipperStrings {
   static String paymentMethodLabel(String m) => switch (m) {
         'cod' => 'Tiền mặt khi nhận hàng (COD)',
         'vnpay' => 'VNPay',
+        'sepay' => 'BIDV (VietQR)',
         _ => m,
       };
   static const orderNote = 'Ghi chú đơn';

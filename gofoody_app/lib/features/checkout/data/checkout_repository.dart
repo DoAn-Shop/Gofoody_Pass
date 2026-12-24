@@ -7,7 +7,6 @@ import '../checkout_strings.dart';
 import 'order_models.dart';
 import 'voucher.dart';
 
-/// Đặt hàng. Tiền do backend tính; app chỉ gửi `expected_total` để backend phát hiện giá đổi.
 class CheckoutRepository {
   CheckoutRepository(this._api);
 
@@ -38,6 +37,11 @@ class CheckoutRepository {
   Future<VnpayPayment> createVnpay(int orderId, {SessionTicket? ticket}) async {
     final res = await _api.post('/payments/vnpay/create', data: {'order_id': orderId}, ticket: ticket);
     return parseOrThrow(() => VnpayPayment.fromJson(res.dataMap));
+  }
+
+  Future<SepayPayment> createSepay(PlacedOrder order, {required SessionTicket ticket}) async {
+    final res = await _api.post('/payments/sepay/create', data: {'order_id': order.id}, ticket: ticket);
+    return parseOrThrow(() => SepayPayment.fromJson(res.dataMap, order));
   }
 
   Future<PaymentState> paymentStatus(int orderId, {SessionTicket? ticket}) async {

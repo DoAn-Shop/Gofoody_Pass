@@ -6,14 +6,13 @@ use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CategoryIndexRequest;
 use App\Http\Requests\Admin\SaveCategoryRequest;
-use App\Http\Requests\Admin\StoreProductImageRequest;
 use App\Http\Requests\Admin\UpdateProductVisibilityRequest;
 use App\Models\Category;
 use App\Services\Catalog\AdminCategoryService;
+use App\Support\AdminList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
-// Danh mục trên web quản trị, chỉ admin. Danh mục đã xóa mềm giữ nguyên dữ liệu, chỉ cho khôi phục (thao tác khác 404).
 class CategoryController extends Controller
 {
     public function __construct(private readonly AdminCategoryService $categories) {}
@@ -44,7 +43,12 @@ class CategoryController extends Controller
 
     public function update(SaveCategoryRequest $request, int $category): RedirectResponse
     {
-        $updated = $this->categories->update($category, $request->validated());
+        try {
+            $updated = $this->categories->update($category, $request->validated());
+        } catch (BusinessException $e) {
+            // Cloudinary lỗi (503): chưa lưu gì, giữ chữ đã gõ để thử lại.
+            return back()->withInput()->withErrors(['image' => $e->getMessage()])->with('error_code', $e->errorCode);
+        }
 
         return redirect()->route('admin.categories.edit', $updated->id)->with('status', __('api.category.updated', ['name' => $updated->name_vi]));
     }
@@ -64,7 +68,7 @@ class CategoryController extends Controller
             return back()->withErrors(['category' => $e->getMessage()])->with('error_code', $e->errorCode);
         }
 
-        return back()->with('status', __('api.category.deleted', ['name' => $deleted->name_vi]));
+        return AdminList::redirect('admin.categories.index')->with('status', __('api.category.deleted', ['name' => $deleted->name_vi]));
     }
 
     public function restore(int $category): RedirectResponse
@@ -76,27 +80,5 @@ class CategoryController extends Controller
         }
 
         return back()->with('status', __('api.category.restored', ['name' => $restored->name_vi]));
-    }
-
-    public function storeImage(StoreProductImageRequest $request, int $category): RedirectResponse
-    {
-        // Kiểm sớm để danh mục đã xóa không tốn một lượt upload.
-        Category::findOrFail($category);
-
-        try {
-            $this->categories->setImage($category, $request->file('image'));
-        } catch (BusinessException $e) {
-            // Cloudinary lỗi (503) → báo ngay trên trang, ảnh cũ giữ nguyên để thử lại.
-            return back()->withErrors(['image' => $e->getMessage()])->with('error_code', $e->errorCode);
-        }
-
-        return back()->with('status', __('api.category.image_saved'));
-    }
-
-    public function destroyImage(int $category): RedirectResponse
-    {
-        $this->categories->removeImage($category);
-
-        return back()->with('status', __('api.category.image_removed'));
     }
 }

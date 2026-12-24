@@ -59,7 +59,7 @@ Future<void> dialPhone(WidgetRef ref, ScaffoldMessengerState messenger, String p
   }
 }
 
-/// Chi tiết đơn: Gọi shipper, Thanh toán VNPay, Hủy đơn.
+/// Chi tiết đơn (wireframe 08, 7.6a-3 B2–B5): Gọi shipper, Thanh toán VNPay, Hủy đơn.
 class OrderDetailScreen extends StatelessWidget {
   const OrderDetailScreen({super.key, required this.rawId});
 
@@ -98,7 +98,6 @@ class _Body extends ConsumerStatefulWidget {
   ConsumerState<_Body> createState() => _BodyState();
 }
 
-/// Tự tải lại mỗi 15 giây khi màn đang hiện và đơn chưa kết thúc: backend không báo khi shipper đổi trạng thái.
 class _BodyState extends ConsumerState<_Body> with WidgetsBindingObserver {
   static const _interval = Duration(seconds: 15);
   static const _finalStatuses = {'completed', 'cancelled', 'payment_failed'};
@@ -249,7 +248,7 @@ class _BodyState extends ConsumerState<_Body> with WidgetsBindingObserver {
           ),
       ]),
       if (d.actions.showOtp) OtpDisplay(orderId: d.id),
-      if (d.refundPending) const _RefundNotice(),
+      if (d.refundPending) _RefundNotice(extra: !const ['cancelled', 'payment_failed'].contains(d.status)),
       DetailSection(title: OrderStrings.items.of(context), children: [for (final i in d.items) _ItemRow(item: i, orderId: d.id)]),
       DetailSection(children: [
         _Line(OrderStrings.subtotal.of(context), formatVnd(d.subtotal)),
@@ -290,7 +289,6 @@ class _BodyState extends ConsumerState<_Body> with WidgetsBindingObserver {
   }
 }
 
-/// Vẽ đúng `qr_url` backend trả (chỉ chứa token ngẫu nhiên); nền trắng cố định để máy quét đọc được cả khi app ở giao diện Tối.
 class _OrderQr extends StatelessWidget {
   const _OrderQr({required this.url, required this.code});
 
@@ -356,7 +354,7 @@ class _Line extends StatelessWidget {
   }
 }
 
-/// Nút thanh toán lại: hỏi xác nhận rồi push màn VNPay sẵn có với `?from=detail`.
+/// Nút thanh toán lại (B5, Q-B1–Q-B5): hỏi xác nhận rồi push màn VNPay sẵn có với `?from=detail`.
 /// Màn VNPay pop về đây → GET lại chi tiết + làm mới danh sách; trạng thái luôn lấy từ backend.
 class _PayButton extends StatefulWidget {
   const _PayButton({required this.order});
@@ -381,7 +379,7 @@ class _PayButtonState extends State<_PayButton> {
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        content: Text(OrderStrings.payConfirmBody.of(ctx)),
+        content: Text((d.paymentMethod == 'sepay' ? OrderStrings.paySepayConfirmBody : OrderStrings.payConfirmBody).of(ctx)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(OrderStrings.payConfirmKeep.of(ctx))),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(OrderStrings.payConfirmGo.of(ctx))),
@@ -390,7 +388,7 @@ class _PayButtonState extends State<_PayButton> {
     );
     if (go == true) {
       await router.push<void>(
-        '${CheckoutRoutes.vnpay}?from=detail',
+        '${d.paymentMethod == 'sepay' ? CheckoutRoutes.sepay : CheckoutRoutes.vnpay}?from=detail',
         extra: PlacedOrder(
           id: d.id,
           code: d.code,
@@ -399,7 +397,7 @@ class _PayButtonState extends State<_PayButton> {
           paymentMethod: d.paymentMethod,
           paymentStatus: d.paymentStatus,
           total: d.total,
-          nextAction: d.status == 'pending_payment' ? 'pay_vnpay' : 'view_order', // cùng quy tắc OrderResource
+          nextAction: d.status == 'pending_payment' ? 'pay_${d.paymentMethod}' : 'view_order', // cùng quy tắc OrderResource
           reservedUntil: d.reservedUntil,
         ),
       );
@@ -420,7 +418,7 @@ class _PayButtonState extends State<_PayButton> {
           onPressed: _opening ? null : _pay,
           icon: const Icon(Icons.account_balance_wallet_outlined),
           label: Semantics(
-            label: OrderStrings.payOrderHint(widget.order.code).of(context),
+            label: (widget.order.paymentMethod == 'sepay' ? OrderStrings.payBidvHint(widget.order.code) : OrderStrings.payOrderHint(widget.order.code)).of(context),
             excludeSemantics: true,
             child: Text(OrderStrings.payOrder.of(context)),
           ),
@@ -428,7 +426,6 @@ class _PayButtonState extends State<_PayButton> {
       );
 }
 
-/// Nút xác nhận đã nhận hàng: hỏi xác nhận rồi POST; dù kết quả thế nào cũng GET lại, trạng thái luôn lấy từ backend.
 class _ConfirmReceivedButton extends StatefulWidget {
   const _ConfirmReceivedButton({required this.id, required this.code});
 
@@ -506,7 +503,6 @@ class _ConfirmReceivedButtonState extends State<_ConfirmReceivedButton> {
       );
 }
 
-/// Nút hủy: sau khi hộp thoại POST xong thì GET lại chi tiết + làm mới danh sách, không tự gán `cancelled`.
 class _CancelButton extends StatelessWidget {
   const _CancelButton({required this.id, required this.code});
 
@@ -556,7 +552,6 @@ class _CancelButton extends StatelessWidget {
       );
 }
 
-/// Tên + số shipper; nút Gọi chỉ khi số hợp lệ. Không có số thì vẫn hiện tên.
 class _ShipperRow extends ConsumerWidget {
   const _ShipperRow({required this.shipper});
 
@@ -650,7 +645,6 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
-/// Hành động đánh giá theo cờ backend: đã ẩn → chỉ báo; đã có → sửa; `can_review` → tạo mới.
 class _ReviewAction extends StatelessWidget {
   const _ReviewAction({required this.item, required this.orderId});
 
@@ -735,7 +729,9 @@ class _ReviewAction extends StatelessWidget {
 }
 
 class _RefundNotice extends StatelessWidget {
-  const _RefundNotice();
+  const _RefundNotice({required this.extra});
+
+  final bool extra; // đơn vẫn còn hiệu lực: khách chuyển trùng, không phải đơn bị hủy
 
   @override
   Widget build(BuildContext context) {
@@ -751,7 +747,7 @@ class _RefundNotice extends StatelessWidget {
             Icon(Icons.info_outline, color: scheme.secondary),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
-              child: Text(OrderStrings.refundPending.of(context),
+              child: Text((extra ? OrderStrings.refundPendingExtra : OrderStrings.refundPending).of(context),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.secondary)),
             ),
           ],

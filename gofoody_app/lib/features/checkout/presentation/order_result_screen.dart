@@ -6,10 +6,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money.dart';
 import '../../orders/data/order_summary.dart';
 import '../../orders/orders_strings.dart';
+import '../../orders/presentation/widgets/order_card.dart' show OrderStatusChip;
 import '../checkout_strings.dart';
 import '../data/order_models.dart';
+import 'order_success_view.dart';
 
-/// Kết quả đặt COD: hiện đúng những gì `POST /orders` trả; "Xem đơn hàng" mở chi tiết.
 class OrderResultScreen extends StatelessWidget {
   const OrderResultScreen({super.key, required this.order});
 
@@ -19,18 +20,6 @@ class OrderResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    Widget row(String label, String value, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpacing.sm,
-        children: [
-          // Hai cột cố định tỉ lệ: mọi giá trị cùng canh mép phải (Flexible để giá trị ngắn trôi giữa).
-          Expanded(flex: 2, child: Text(label, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
-          Expanded(flex: 3, child: Text(value, textAlign: TextAlign.end, style: style ?? text.bodyMedium)),
-        ],
-      ),
-    );
     // Back hệ thống về trang chủ như nút "Về trang chủ", không lùi về giỏ vừa đặt xong.
     return PopScope(
       canPop: false,
@@ -38,52 +27,32 @@ class OrderResultScreen extends StatelessWidget {
         if (!didPop) context.go(AppRoutes.home);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(CheckoutStrings.resultTitle.of(context)), automaticallyImplyLeading: false),
-        body: ListView(
-          padding: const EdgeInsets.all(AppSpacing.screen),
-          children: [
-            Icon(Icons.check_circle, size: 64, color: scheme.primary),
-            const SizedBox(height: AppSpacing.md),
-            Text(CheckoutStrings.resultTitle.of(context), style: text.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.lg),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.screen),
-                child: Column(
-                  children: [
-                    row(CheckoutStrings.orderCode.of(context), order.code, style: text.titleSmall),
-                    row(CheckoutStrings.status.of(context), order.statusLabel),
-                    row(CheckoutStrings.paymentMethod.of(context), CheckoutStrings.method(order.paymentMethod).of(context)),
-                    row(CheckoutStrings.paymentStatus.of(context), CheckoutStrings.paymentStatusLabel(order.paymentStatus).of(context)),
-                    row(CheckoutStrings.total.of(context), formatVnd(order.total), style: AppTextStyles.price(size: 18, color: scheme.secondary)),
-                  ],
-                ),
-              ),
+        backgroundColor: herbPageColor(context),
+        appBar: herbAppBar(context),
+        body: OrderSuccessView(
+          title: CheckoutStrings.resultTitle.of(context),
+          rows: [
+            (CheckoutStrings.orderCode.of(context), Text(order.code, style: text.titleSmall)),
+            (
+              CheckoutStrings.status.of(context),
+              Align(alignment: Alignment.centerRight, child: OrderStatusChip(status: order.status, label: order.statusLabel)),
             ),
+            (CheckoutStrings.paymentMethod.of(context), Text(CheckoutStrings.method(order.paymentMethod).of(context))),
+            (CheckoutStrings.paymentStatus.of(context), Text(CheckoutStrings.paymentStatusLabel(order.paymentStatus).of(context))),
+            (CheckoutStrings.total.of(context), Text(formatVnd(order.total), style: AppTextStyles.price(size: 18, color: scheme.secondary))),
           ],
-        ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.sm, AppSpacing.screen, AppSpacing.sm),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.sm,
-              children: [
+          actions: [
                 // go (không push): thay cả stack → Back từ chi tiết về danh sách đúng tab, không quay lại màn này/checkout.
-                OutlinedButton(
-                  onPressed: () {
-                    final tab = OrderTab.ofStatus(order.status);
-                    final path = OrderRoutes.detail(order.id);
-                    context.go(tab == null ? path : '$path?tab=${tab.query}');
-                  },
-                  child: Text(OrderStrings.viewOrder.of(context)),
-                ),
-                FilledButton(onPressed: () => context.go(AppRoutes.home), child: Text(CheckoutStrings.backHome.of(context))),
-              ],
+            OutlinedButton(
+              onPressed: () {
+                final tab = OrderTab.ofStatus(order.status);
+                final path = OrderRoutes.detail(order.id);
+                context.go(tab == null ? path : '$path?tab=${tab.query}');
+              },
+              child: Text(OrderStrings.viewOrder.of(context)),
             ),
-          ),
+            FilledButton(onPressed: () => context.go(AppRoutes.home), child: Text(CheckoutStrings.backHome.of(context))),
+          ],
         ),
       ),
     );

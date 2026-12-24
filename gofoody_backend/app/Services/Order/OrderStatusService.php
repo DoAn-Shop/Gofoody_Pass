@@ -23,8 +23,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-// Chuyển trạng thái đơn phía staff/admin (kể cả hủy). Cạnh của khách, IPN, scheduler giữ ở
-// OrderService/VnpayService; phân công và các bước shipper ở DeliveryService.
 class OrderStatusService
 {
     public function __construct(
@@ -141,7 +139,7 @@ class OrderStatusService
             // VNPay đã trả: giữ payment_status paid, refund_note bật refund_pending, tạo hàng chờ hoàn tiền.
             // Đơn có thể đã trả nhiều lần (tiền về muộn): lần nào cũng phải hoàn, lần đã có ghi chú thì giữ nguyên ghi chú.
             $paid->whereNull('refund_note')->each(fn ($p) => $p->forceFill(['refund_note' => mb_substr("Nhân viên hủy đơn đã thanh toán – cần hoàn tiền thủ công. Lý do: {$reason}", 0, 500)])->save());
-            $this->support->openRefundRequest($order, "Hoàn tiền VNPay cho đơn {$order->code} do cửa hàng hủy. Lý do: {$reason}");
+            $this->support->openRefundRequest($order, "Hoàn tiền {$order->payment_method->label()} cho đơn {$order->code} do cửa hàng hủy. Lý do: {$reason}");
         } else {
             $order->payment_status = PaymentStatus::Failed; // COD: cod_pending → failed
         }

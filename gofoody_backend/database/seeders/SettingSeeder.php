@@ -29,7 +29,7 @@ class SettingSeeder extends Seeder
             ['store_policies', implode("\n", [
                 'Giờ mở cửa: 07:00 – 21:00 hằng ngày.',
                 'Giao hàng trong bán kính 10 km quanh cửa hàng. Phí: 10.000đ cho km đầu, thêm 4.000đ mỗi km tiếp theo; miễn phí giao hàng cho đơn từ 200.000đ.',
-                'Thanh toán: tiền mặt khi nhận hàng (COD) hoặc VNPay.',
+                'Thanh toán bằng tiền mặt khi nhận hàng (COD), VNPay hoặc BIDV (VietQR) tùy phương thức đang khả dụng.',
                 'Đổi trả: báo trong 24 giờ sau khi nhận nếu hàng hư hỏng, sai sản phẩm hoặc hết hạn; cửa hàng hoàn tiền hoặc đổi hàng.',
             ]), SettingType::String, true],
             ['distance_factor', '1.3', SettingType::Decimal, false],

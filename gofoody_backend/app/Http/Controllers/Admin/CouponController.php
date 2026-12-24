@@ -10,10 +10,10 @@ use App\Http\Requests\Admin\UpdateProductVisibilityRequest;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Services\Coupon\AdminCouponService;
+use App\Support\AdminList;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
-// Mã giảm giá trên web quản trị, chỉ admin. Bật/tắt dùng chung request {is_active: boolean} với sản phẩm/danh mục.
 class CouponController extends Controller
 {
     public function __construct(private readonly AdminCouponService $coupons) {}
@@ -61,7 +61,11 @@ class CouponController extends Controller
 
     public function visibility(UpdateProductVisibilityRequest $request, int $coupon): RedirectResponse
     {
-        $updated = $this->coupons->setActive($coupon, $request->boolean('is_active'));
+        try {
+            $updated = $this->coupons->setActive($coupon, $request->boolean('is_active'));
+        } catch (BusinessException $e) {
+            return back()->withErrors(['coupon' => $e->getMessage()])->with('error_code', $e->errorCode);
+        }
 
         return back()->with('status', __($updated->is_active ? 'api.coupon.enabled' : 'api.coupon.disabled', ['code' => $updated->code]));
     }
@@ -74,6 +78,6 @@ class CouponController extends Controller
             return back()->withErrors(['coupon' => $e->getMessage()])->with('error_code', $e->errorCode);
         }
 
-        return redirect()->route('admin.coupons.index')->with('status', __('api.coupon.deleted', ['code' => $deleted->code]));
+        return AdminList::redirect('admin.coupons.index')->with('status', __('api.coupon.deleted', ['code' => $deleted->code]));
     }
 }

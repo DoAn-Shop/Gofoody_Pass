@@ -10,7 +10,6 @@ use App\Support\OrderQr;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-// GET /orders/{id} và kết quả hủy đơn. Cần nạp sẵn items + statusHistories.
 class OrderDetailResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -84,7 +83,10 @@ class OrderDetailResource extends JsonResource
                 'can_cancel' => $this->resource->customerCancellable(),
                 'can_confirm_received' => $this->status === OrderStatus::Delivered,
                 'can_request_support' => $this->resource->canRequestSupport(),
-                'can_pay' => $this->resource->vnpayPayable(),
+                'can_pay' => ($this->resource->vnpayPayable() && \App\Services\Payment\VnpayService::available())
+                    || ($this->payment_method === \App\Enums\PaymentMethod::Sepay
+                        && $this->status === \App\Enums\OrderStatus::PendingPayment
+                        && $this->reserved_until?->isFuture() && \App\Services\Payment\SepayService::available()),
                 // Đang giao: app gọi GET /orders/{id}/delivery-otp để lấy mã.
                 'show_otp' => $this->status === OrderStatus::Delivering,
             ],

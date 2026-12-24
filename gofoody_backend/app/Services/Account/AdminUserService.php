@@ -9,6 +9,7 @@ use App\Enums\MinigameAttemptStatus;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PostReportStatus;
 use App\Enums\ReviewReportStatus;
+use App\Enums\SepayOutcome;
 use App\Enums\SupportRequestStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -24,7 +25,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
-// Quản lý tài khoản trên web quản trị, chỉ admin. Khóa chỉ đổi status, không xóa dữ liệu; role chỉ đổi Staff↔Shipper qua update(); không thao tác trên tài khoản admin.
 class AdminUserService
 {
     public function __construct(private readonly VipService $vip, private readonly AccountSecuritySync $security) {}
@@ -237,12 +237,6 @@ class AdminUserService
     public const DELETED_LABEL = 'Tài khoản đã xóa';
 
     /**
-     * Xóa vật lý tài khoản Staff/Shipper/Customer.
-     * Chỉ chặn khi còn NGHĨA VỤ chưa xong (đơn chưa kết thúc, chờ hoàn tiền, đang giao, hỗ trợ đang mở, lượt minigame đang chơi);
-     * lịch sử đã xong được giữ nhưng tách khỏi tài khoản (NULL) và xóa PII trong snapshot đơn của khách.
-     * Một transaction: khóa user (FOR UPDATE) → khóa các dòng nghĩa vụ → kiểm → tách/xóa → xóa user → nhật ký + outbox dọn dữ liệu ngoài.
-     * Việc gọi Cloudinary/Firebase do controller chạy SAU commit (AccountCleanupService::run).
-     *
      * @return array{name: string, cleanup_task_ids: list<int>}
      */
     public function delete(int $id, User $by): array
@@ -315,8 +309,16 @@ class AdminUserService
 
         $reasons = [
             'active_orders' => $orders->reject(fn ($s) => in_array($s, self::TERMINAL_ORDER, true))->count(),
-            'refund_pending' => $orders->isEmpty() ? 0 : DB::table('payments')->whereIn('order_id', $orders->keys())
-                ->where('status', PaymentAttemptStatus::Paid->value)->whereNotNull('refund_note')->distinct()->count('order_id'),
+            // Đếm theo đơn: mỗi đơn một lần dù có nhiều khoản, hoặc giao dịch khớp cả payment_id lẫn order_id.
+            'refund_pending' => $orders->isEmpty() ? 0 : DB::table('orders')->whereIn('orders.id', $orders->keys())
+                ->where(fn ($q) => $q
+                    ->whereExists(fn ($q) => $q->from('payments')->whereColumn('payments.order_id', 'orders.id')
+                        ->where('payments.status', PaymentAttemptStatus::Paid->value)->whereNotNull('payments.refund_note'))
+                    // Tiền SePay chưa đối soát xong (khớp mã, hoặc nhân viên liên kết đơn): còn cần liên hệ khách.
+                    ->orWhereExists(fn ($q) => $q->from('sepay_receipts')->leftJoin('payments', 'payments.id', '=', 'sepay_receipts.payment_id')
+                        ->where(fn ($q) => $q->whereColumn('sepay_receipts.order_id', 'orders.id')->orWhereColumn('payments.order_id', 'orders.id'))
+                        ->whereNull('sepay_receipts.resolved_at')->whereIn('sepay_receipts.outcome', SepayOutcome::UNMATCHED)))
+                ->count(),
             'active_deliveries' => $assignments->filter(fn ($s) => $s === AssignmentStatus::Active->value)->count(),
             'open_support' => $support->filter(fn ($s) => in_array($s, [SupportRequestStatus::Open->value, SupportRequestStatus::Processing->value], true))->count(),
             'minigame_in_progress' => DB::table('minigame_attempts')->where('user_id', $userId)->where('status', MinigameAttemptStatus::InProgress->value)->lockForUpdate()->count(),
@@ -344,10 +346,6 @@ class AdminUserService
     }
 
     /**
-     * Xóa vĩnh viễn bài viết (mọi trạng thái) và bình luận do tài khoản tạo – cùng ngữ nghĩa khách tự xóa bài (PostService::delete):
-     * ảnh, nguyên liệu, lượt thích, bình luận + báo cáo ĐÃ xử lý dưới bài xóa theo FK CASCADE. Báo cáo chưa xử lý đã bị pendingReports() chặn trước.
-     * Bình luận của người khác ở bài KHÁC không bị đụng. Nhật ký kiểm duyệt (admin_activity_logs, không FK) giữ nguyên.
-     *
      * @return list<string> public_id ảnh bài (UNIQUE – mỗi ảnh thuộc đúng một bài) để dọn Cloudinary sau commit
      */
     private function deleteCommunityContent(int $userId): array
@@ -362,11 +360,6 @@ class AdminUserService
 
     public const HIDDEN_TEXT = '(đã ẩn – tài khoản đã xóa)';
 
-    /**
-     * Chính sách văn bản tự nhập: chỉ xử lý nội dung DO CHÍNH tài khoản này nhập, thay cả trường bằng nhãn cố định / NULL (không regex).
-     * Giữ nguyên (chứng cứ nghiệp vụ, do nhân viên/shipper/hệ thống viết): lý do hủy của Admin, ghi chú lịch sử của staff/shipper,
-     * delivery_assignments.failure_note, support_requests.resolution_note, ghi chú hoàn tiền, reject_reason bài viết; nội dung của người khác.
-     */
     private function scrubPersonalContent(int $userId): void
     {
         // Snapshot giao hàng: tiền, sản phẩm, trạng thái, mã đơn, distance_km giữ để đối soát/thống kê; tọa độ chính xác không còn mục đích → NULL.

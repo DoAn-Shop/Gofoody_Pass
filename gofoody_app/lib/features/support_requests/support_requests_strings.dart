@@ -7,7 +7,6 @@ abstract final class SupportRequestRoutes {
       Uri(path: '/me/orders/$orderId/support-request', queryParameters: {'code': orderCode}).toString();
 }
 
-/// Chuỗi feature yêu cầu hỗ trợ.
 abstract final class SupportRequestStrings {
   static const title = Tr('Yêu cầu hỗ trợ', 'Support requests');
   static const detailTitle = Tr('Chi tiết yêu cầu', 'Request details');
@@ -48,8 +47,8 @@ abstract final class SupportRequestStrings {
   static const history = Tr('Lịch sử xử lý', 'Processing history');
   static Tr createdAt(String at) => Tr('Gửi lúc $at', 'Sent at $at');
   static Tr refundConfirmed(String amount, String? method) => Tr('Cửa hàng đã xác nhận hoàn $amount${method == null ? '' : ' qua $method'}. '
-      'Đây là xác nhận thủ công của nhân viên, không phải hoàn tự động từ VNPay.', 'The store has confirmed a refund of $amount${method == null ? '' : ' via $method'}. '
-          'This is a manual confirmation by staff, not an automatic VNPay refund.');
+      'Đây là xác nhận thủ công của nhân viên, không phải hoàn tự động từ cổng thanh toán.', 'The store has confirmed a refund of $amount${method == null ? '' : ' via $method'}. '
+          'This is a manual confirmation by staff, not an automatic gateway refund.');
   static const refundNotConfirmed = Tr('Cửa hàng chưa xác nhận đã chuyển tiền hoàn cho yêu cầu này.', 'The store has not confirmed the refund transfer for this request yet.');
   static Tr historyRefund(String amount) => Tr('Xác nhận hoàn $amount', 'Refund of $amount confirmed');
 }
