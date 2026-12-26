@@ -1,16 +1,16 @@
 {
   "info": {
     "name": "GoFoody API v1",
-    "description": "Request mẫu cho API GoFoody /api/v1. Biến base_url: http://127.0.0.1:8000/api/v1 (php artisan serve) hoặc http://10.0.2.2:8000/api/v1 (emulator).",
+    "description": "Bộ yêu cầu mẫu cho GoFoody. Dùng dữ liệu thử riêng và chạy từng yêu cầu vì có thao tác đổi mật khẩu, đặt hàng, hủy và giao đơn. base_url mặc định cho PHP là http://127.0.0.1:8000/api/v1. Với Docker cục bộ dùng cổng 8080 và sửa cả web_url. Điền demo_password cục bộ. Đăng nhập khách trước khi thêm hàng, địa chỉ và xem tổng tiền. Chọn COD để thử trên máy phát triển. Nhóm BIDV dùng môi trường kiểm thử riêng. Không nhập khóa SePay hoặc trỏ bộ mẫu vào hệ thống thật.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "base_url", "value": "http://127.0.0.1:8000/api/v1" },
     { "key": "login", "value": "customer01@gofoody.test" },
     { "key": "demo_password", "value": "", "description": "Tự điền mật khẩu demo (SEED_DEFAULT_PASSWORD) trong Postman, không commit giá trị thật" },
-    { "key": "token", "value": "", "description": "Token của lần đăng nhập gần nhất (mọi vai trò)" },
-    { "key": "customer_token", "value": "", "description": "Tự gán khi đăng nhập role customer ('POST auth/login' hoặc 'B4-B Login Customer02')" },
-    { "key": "b4b_order_code", "value": "", "description": "Tự điền mã GF… của đơn COD test mới (xem trên app) để tìm id, không đoán id" },
+    { "key": "token", "value": "", "description": "Token do POST auth/login lưu. Đăng nhập khách trước khi thử giỏ hàng và đơn hàng." },
+    { "key": "customer_token", "value": "", "description": "Tự gán khi đăng nhập tài khoản khách ('POST auth/login' hoặc 'Login Customer02')" },
+    { "key": "lookup_order_code", "value": "", "description": "Tự điền mã GF… của đơn COD test mới (xem trên app) để tìm id, không đoán id" },
     { "key": "reset_email", "value": "", "description": "Email tài khoản customer/shipper để thử quên mật khẩu" },
     { "key": "reset_code", "value": "", "description": "Mã 6 số nhận qua email (MAIL_MAILER=log thì xem storage/logs/laravel-<ngày>.log)" },
     { "key": "new_password", "value": "", "description": "Mật khẩu mới ≥ 8 ký tự, có chữ và số" },
@@ -21,8 +21,11 @@
     { "key": "preview_total", "value": "", "description": "Tự gán khi chạy 'POST orders/preview', dùng làm expected_total" },
     { "key": "idempotency_key", "value": "", "description": "Tự sinh từ {{$randomUUID}} khi chạy 'POST orders (COD)'" },
     { "key": "order_code", "value": "", "description": "Tự gán khi chạy 'POST orders (COD)'" },
-    { "key": "order_id", "value": "", "description": "Tự gán khi chạy 'POST orders (COD)' hoặc 'GET orders' (đơn chờ xác nhận mới nhất)" },
-    { "key": "payment_url", "value": "", "description": "Tự gán khi chạy 'POST payments/vnpay/create'; mở bằng trình duyệt" },
+    { "key": "order_id", "value": "", "description": "ID đơn COD vừa tạo hoặc đơn chọn theo lookup_order_code. Kiểm tra đúng mã trước khi hủy hay giao đơn." },
+    { "key": "enable_sepay_fixtures", "value": "no", "description": "Chỉ đặt yes với API testing ở localhost, DB riêng và dữ liệu giả." },
+    { "key": "sepay_preview_total", "value": "", "description": "Tổng tiền khi xem trước đơn BIDV" },
+    { "key": "sepay_key", "value": "", "description": "Khóa chống đặt trùng cho đơn BIDV" },
+    { "key": "sepay_order_id", "value": "", "description": "ID đơn BIDV thử, tách riêng khỏi order_id" },
     { "key": "web_url", "value": "http://127.0.0.1:8000", "description": "Gốc web quản trị (không có /api/v1)" },
     { "key": "staff_login", "value": "staff01@gofoody.test", "description": "Tài khoản staff để phân công" },
     { "key": "shipper_login", "value": "shipper01@gofoody.test", "description": "Đổi sang shipper02@gofoody.test để thử đổi shipper" },
@@ -130,7 +133,9 @@
                   "  const body = pm.response.json();",
                   "  pm.expect(body.success).to.eql(true);",
                   "  pm.expect(body.data.token).to.be.a('string').and.not.empty;",
-                  "  pm.expect(body.data.user).to.have.all.keys('id', 'name', 'email', 'phone', 'role', 'customer_type', 'avatar_url', 'locale');",
+                  "  pm.expect(body.data.user).to.include.keys('id', 'name', 'email', 'phone', 'role', 'customer_type', 'avatar_url', 'birth_date', 'locale');",
+                  "  if (body.data.user.role === 'customer') pm.expect(body.data.user).to.have.property('personal_address');",
+                  "  if (body.data.user.role === 'shipper') pm.expect(body.data.user).not.to.have.property('personal_address');",
                   "  pm.collectionVariables.set('token', body.data.token);",
                   "  // Lưu thêm theo vai trò: request cần danh tính cụ thể không dùng nhầm token chung",
                   "  if (body.data.user.role === 'customer') pm.collectionVariables.set('customer_token', body.data.token);",
@@ -325,7 +330,7 @@
           ]
         },
         {
-          "name": "PUT me (chỉ customer)",
+          "name": "PUT me (mẫu cho khách hàng)",
           "request": {
             "method": "PUT",
             "header": [
@@ -1549,8 +1554,8 @@
       ]
     },
     {
-      "name": "Orders (7a)",
-      "description": "Đặt đơn COD. Chạy theo thứ tự sau khi đã có giỏ (POST cart/items) và địa chỉ (POST addresses): preview → place → replay → expected_total sai. POST /orders giới hạn 10 lần/phút/user. Chỉ nhận payment_method=cod; coupon_code chưa hỗ trợ.",
+      "name": "Đặt hàng COD",
+      "description": "Đăng nhập khách, thêm sản phẩm và địa chỉ. Chạy POST orders/preview không kèm mã giảm giá trước khi đặt COD. Muốn kiểm tra gửi trùng, gửi lại cùng khóa ngay sau khi đặt. Muốn thử sai tổng tiền, thêm hàng lại vào giỏ. Mẫu hai mã giảm giá dùng riêng để kiểm tra cách tính tiền. POST orders giới hạn 10 lần/phút cho mỗi tài khoản.",
       "item": [
         {
           "name": "POST orders/preview",
@@ -1575,6 +1580,7 @@
                   "  pm.response.to.have.status(200);",
                   "  const data = pm.response.json().data;",
                   "  pm.expect(data.can_place_order).to.eql(true);",
+                  "  pm.expect(data.payment_methods).to.include('cod');",
                   "  pm.expect(data.total).to.eql(data.subtotal + data.shipping_fee - data.discount_amount);",
                   "  pm.collectionVariables.set('preview_total', data.total);",
                   "});"
@@ -1590,16 +1596,16 @@
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"unit_price\": 9000, \"quantity\": 2, \"line_total\": 18000, \"available\": 25 }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"distance_km\": 2.9, \"max_radius_km\": 10, \"in_range\": true,\n    \"discount_amount\": 0, \"coupon\": null, \"total\": 35600, \"can_place_order\": true, \"issues\": []\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"unit_price\": 9000, \"quantity\": 2, \"line_total\": 18000, \"available\": 25 }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"distance_km\": 2.9, \"max_radius_km\": 10, \"in_range\": true,\n    \"payment_methods\": [\"cod\"], \"subtotal_discount_amount\": 0, \"shipping_discount_amount\": 0,\n    \"discount_amount\": 0, \"shipping_coupon\": null, \"coupon\": null, \"total\": 35600, \"can_place_order\": true, \"issues\": []\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
             },
             {
-              "name": "200 Có vấn đề (vượt tồn + coupon chưa hỗ trợ)",
+              "name": "200 Số lượng vượt tồn kho",
               "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/orders/preview" },
               "status": "OK",
               "code": 200,
               "_postman_previewlanguage": "json",
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"unit_price\": 9000, \"quantity\": 5, \"line_total\": 45000, \"available\": 3 }],\n    \"subtotal\": 45000, \"shipping_fee\": 17600, \"distance_km\": 2.9, \"max_radius_km\": 10, \"in_range\": true,\n    \"discount_amount\": 0, \"coupon\": { \"code\": \"SINHVIEN10\", \"valid\": false, \"message\": \"Mã giảm giá chưa được hỗ trợ.\" }, \"total\": 62600, \"can_place_order\": false,\n    \"issues\": [\n      { \"code\": \"OUT_OF_STOCK\", \"product_id\": 12, \"message\": \"Rau muống chỉ còn 3 sản phẩm.\" },\n      { \"code\": \"COUPON_INVALID\", \"product_id\": null, \"message\": \"Mã giảm giá chưa được hỗ trợ.\" }\n    ]\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"unit_price\": 9000, \"quantity\": 5, \"line_total\": 45000, \"available\": 3 }],\n    \"subtotal\": 45000, \"shipping_fee\": 17600, \"distance_km\": 2.9, \"max_radius_km\": 10, \"in_range\": true,\n    \"payment_methods\": [\"cod\"], \"subtotal_discount_amount\": 0, \"shipping_discount_amount\": 0,\n    \"discount_amount\": 0, \"shipping_coupon\": null, \"coupon\": null, \"total\": 62600, \"can_place_order\": false,\n    \"issues\": [\n      { \"code\": \"OUT_OF_STOCK\", \"product_id\": 12, \"message\": \"Rau muống chỉ còn 3 sản phẩm.\" }\n    ]\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
             }
           ]
         },
@@ -1685,6 +1691,9 @@
                   "  pm.expect(data.code).to.match(/^GF\\d{10,}$/);",
                   "  pm.expect(data.status).to.eql('pending_confirmation');",
                   "  pm.expect(data.next_action).to.eql('view_order');",
+                  "  pm.expect(data.payment_method).to.eql('cod');",
+                  "  pm.expect(data.payment_status).to.eql('cod_pending');",
+                  "  pm.expect(data.total).to.eql(Number(pm.collectionVariables.get('preview_total')));",
                   "  pm.collectionVariables.set('order_code', data.code);",
                   "  pm.collectionVariables.set('order_id', data.id);",
                   "});"
@@ -1798,8 +1807,8 @@
       ]
     },
     {
-      "name": "Orders (7b)",
-      "description": "Lịch sử, chi tiết, hủy đơn COD. Chạy sau \"POST orders (COD)\" hoặc khi đã có đơn chờ xác nhận: request đầu tự gán order_id.",
+      "name": "Tra cứu và hủy đơn COD",
+      "description": "Dùng order_id từ đơn COD vừa tạo. GET orders chỉ xem danh sách. Trước khi thử hủy, kiểm tra mã đơn và actions.can_cancel trong chi tiết. Chỉ hủy đơn thử chờ xác nhận nếu không dùng đơn đó để thử giao hàng.",
       "item": [
         {
           "name": "GET orders",
@@ -1827,12 +1836,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 + phân trang, gán order_id = đơn pending_confirmation mới nhất', () => {",
+                  "pm.test('200 Danh sách đơn có phân trang', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const body = pm.response.json();",
                   "  pm.expect(body.meta).to.have.property('per_page', 10);",
-                  "  const pending = body.data.find(o => o.status === 'pending_confirmation'); // data sắp xếp mới nhất trước",
-                  "  if (pending) pm.collectionVariables.set('order_id', pending.id);",
+                  "  pm.expect(body.data).to.be.an('array');",
                   "});"
                 ]
               }
@@ -1855,7 +1863,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"message\": null,\n  \"data\": [\n    { \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\", \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\", \"total\": 35600, \"item_count\": 1, \"first_item_image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"created_at\": \"2026-10-16T09:30:00+07:00\" }\n  ],\n  \"errors\": null,\n  \"meta\": { \"current_page\": 1, \"per_page\": 10, \"total\": 1, \"last_page\": 1 }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": [\n    { \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\", \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\", \"total\": 35600, \"reserved_until\": null, \"item_count\": 1, \"first_item_image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"created_at\": \"2026-10-16T09:30:00+07:00\" }\n  ],\n  \"errors\": null,\n  \"meta\": { \"current_page\": 1, \"per_page\": 10, \"total\": 1, \"last_page\": 1 }\n}"
             }
           ]
         },
@@ -1910,7 +1918,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"message\": null,\n  \"data\": [],\n  \"errors\": null,\n  \"meta\": { \"current_page\": 1, \"per_page\": 20, \"total\": 0, \"last_page\": 1 }\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": [],\n  \"errors\": null,\n  \"meta\": { \"current_page\": 1, \"per_page\": 20, \"total\": 0, \"last_page\": 1 }\n}"
             }
           ]
         },
@@ -1968,7 +1976,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"message\": null,\n  \"data\": {\n    \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\",\n    \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\",\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"unit\": \"Bó\", \"unit_price\": 18000, \"quantity\": 1, \"line_total\": 18000, \"can_review\": false, \"review_id\": null }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"discount_amount\": 0, \"total\": 35600, \"note\": \"Ít cay\",\n    \"shipping\": { \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"address_note\": \"Gọi trước khi giao\", \"lat\": 11.0005, \"lng\": 106.6745, \"distance_km\": 2.9 },\n    \"shipper\": null,\n    \"timeline\": [{ \"status\": \"pending_confirmation\", \"label\": \"Chờ xác nhận\", \"at\": \"2026-10-16T09:30:00+07:00\", \"note\": null }],\n    \"actions\": { \"can_cancel\": true, \"can_confirm_received\": false, \"can_request_support\": false, \"can_pay\": false, \"show_otp\": false },\n    \"cancel_reason\": null, \"cancelled_at\": null, \"created_at\": \"2026-10-16T09:30:00+07:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"OK\",\n  \"data\": {\n    \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"pending_confirmation\", \"status_label\": \"Chờ xác nhận\",\n    \"payment_method\": \"cod\", \"payment_status\": \"cod_pending\",\n    \"refund_pending\": false, \"reserved_until\": null, \"qr_token\": null, \"qr_url\": null,\n    \"items\": [{ \"id\": 9, \"product_id\": 12, \"name\": \"Rau muống\", \"image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"unit\": \"Bó\", \"unit_price\": 18000, \"quantity\": 1, \"line_total\": 18000, \"can_review\": false, \"review_id\": null, \"my_rating\": null, \"my_comment\": null, \"my_review_hidden\": false }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"discount_amount\": 0, \"discount_applies_to\": null,\n    \"subtotal_discount_amount\": 0, \"shipping_discount_amount\": 0,\n    \"coupon_code\": null, \"product_coupon_code\": null, \"shipping_coupon_code\": null,\n    \"total\": 35600, \"note\": \"Ít cay\",\n    \"shipping\": { \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"address_note\": \"Gọi trước khi giao\", \"lat\": 11.0005, \"lng\": 106.6745, \"distance_km\": 2.9 },\n    \"shipper\": null,\n    \"timeline\": [{ \"status\": \"pending_confirmation\", \"label\": \"Chờ xác nhận\", \"at\": \"2026-10-16T09:30:00+07:00\", \"note\": null }],\n    \"actions\": { \"can_cancel\": true, \"can_confirm_received\": false, \"can_request_support\": true, \"can_pay\": false, \"show_otp\": false },\n    \"cancel_reason\": null, \"cancelled_at\": null, \"created_at\": \"2026-10-16T09:30:00+07:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
             }
           ]
         },
@@ -2034,7 +2042,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"message\": \"Đã hủy đơn hàng\",\n  \"data\": {\n    \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"cancelled\", \"status_label\": \"Đã hủy\",\n    \"payment_method\": \"cod\", \"payment_status\": \"failed\",\n    \"items\": [{ \"product_id\": 12, \"name\": \"Rau muống\", \"image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"unit\": \"Bó\", \"unit_price\": 18000, \"quantity\": 1, \"line_total\": 18000, \"can_review\": false, \"review_id\": null }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"discount_amount\": 0, \"total\": 35600, \"note\": \"Ít cay\",\n    \"shipping\": { \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"address_note\": \"Gọi trước khi giao\", \"lat\": 11.0005, \"lng\": 106.6745, \"distance_km\": 2.9 },\n    \"shipper\": null,\n    \"timeline\": [{ \"status\": \"pending_confirmation\", \"label\": \"Chờ xác nhận\", \"at\": \"2026-10-16T09:30:00+07:00\", \"note\": null }, { \"status\": \"cancelled\", \"label\": \"Đã hủy\", \"at\": \"2026-10-16T09:35:00+07:00\", \"note\": \"Đặt nhầm sản phẩm\" }],\n    \"actions\": { \"can_cancel\": false, \"can_confirm_received\": false, \"can_request_support\": false, \"can_pay\": false, \"show_otp\": false },\n    \"cancel_reason\": \"Đặt nhầm sản phẩm\", \"cancelled_at\": \"2026-10-16T09:35:00+07:00\", \"created_at\": \"2026-10-16T09:30:00+07:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
+              "body": "{\n  \"success\": true,\n  \"message\": \"Đã hủy đơn hàng\",\n  \"data\": {\n    \"id\": 7, \"code\": \"GF2610160007\", \"status\": \"cancelled\", \"status_label\": \"Đã hủy\",\n    \"payment_method\": \"cod\", \"payment_status\": \"failed\",\n    \"refund_pending\": false, \"reserved_until\": null, \"qr_token\": null, \"qr_url\": null,\n    \"items\": [{ \"id\": 9, \"product_id\": 12, \"name\": \"Rau muống\", \"image\": \"https://res.cloudinary.com/demo/image/upload/rau-muong.jpg\", \"unit\": \"Bó\", \"unit_price\": 18000, \"quantity\": 1, \"line_total\": 18000, \"can_review\": false, \"review_id\": null, \"my_rating\": null, \"my_comment\": null, \"my_review_hidden\": false }],\n    \"subtotal\": 18000, \"shipping_fee\": 17600, \"discount_amount\": 0, \"discount_applies_to\": null,\n    \"subtotal_discount_amount\": 0, \"shipping_discount_amount\": 0,\n    \"coupon_code\": null, \"product_coupon_code\": null, \"shipping_coupon_code\": null,\n    \"total\": 35600, \"note\": \"Ít cay\",\n    \"shipping\": { \"receiver_name\": \"Nguyễn Văn A\", \"receiver_phone\": \"0901234567\", \"address\": \"12 Lê Lợi, Phường Phú Cường, TP. Hồ Chí Minh\", \"address_note\": \"Gọi trước khi giao\", \"lat\": 11.0005, \"lng\": 106.6745, \"distance_km\": 2.9 },\n    \"shipper\": null,\n    \"timeline\": [{ \"status\": \"pending_confirmation\", \"label\": \"Chờ xác nhận\", \"at\": \"2026-10-16T09:30:00+07:00\", \"note\": null }, { \"status\": \"cancelled\", \"label\": \"Đã hủy\", \"at\": \"2026-10-16T09:35:00+07:00\", \"note\": \"Đặt nhầm sản phẩm\" }],\n    \"actions\": { \"can_cancel\": false, \"can_confirm_received\": false, \"can_request_support\": true, \"can_pay\": false, \"show_otp\": false },\n    \"cancel_reason\": \"Đặt nhầm sản phẩm\", \"cancelled_at\": \"2026-10-16T09:35:00+07:00\", \"created_at\": \"2026-10-16T09:30:00+07:00\"\n  },\n  \"errors\": null,\n  \"meta\": null\n}"
             },
             {
               "name": "422 Thiếu lý do",
@@ -2179,21 +2187,25 @@
       ]
     },
     {
-      "name": "Payments VNPay (8a)",
-      "description": "Chạy POST orders/preview trước. IPN không có request ở đây (cần secret): dùng 'php artisan vnpay:simulate-ipn {txnRef}' (chỉ APP_ENV=local) hoặc thử sandbox thật qua cloudflared (README, mục VNPay Sandbox).",
+      "name": "BIDV (VietQR) qua SePay",
+      "description": "Chỉ dùng với API chạy riêng trên máy thử nghiệm, APP_ENV=testing, DB có tên chứa test, uat, isolated hoặc _qa_ và cấu hình SePay giả lập hợp lệ. Đặt enable_sepay_fixtures=yes để chạy từng yêu cầu. Không dùng tài khoản nhận tiền thật. Đăng nhập khách, thêm hàng và địa chỉ trước khi xem tổng tiền. Đặt đơn → lấy VietQR → đọc trạng thái. Hủy là nhánh tùy chọn khi chưa thanh toán. Webhook do SePay gửi, không lưu khóa hoặc ký giao dịch trong Postman.",
       "item": [
         {
-          "name": "POST orders (VNPay)",
+          "name": "POST orders/preview (BIDV VietQR)",
           "request": {
             "method": "POST",
             "header": [
               { "key": "Accept", "value": "application/json" },
               { "key": "Accept-Language", "value": "vi" },
-              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" },
               { "key": "Content-Type", "value": "application/json" }
             ],
-            "body": { "mode": "raw", "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"vnpay\",\n  \"expected_total\": {{preview_total}},\n  \"idempotency_key\": \"{{idempotency_key}}\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": "{{base_url}}/orders"
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"sepay\"\n}"
+            },
+            "url": "{{base_url}}/orders/preview",
+            "description": "Cần giỏ có hàng và địa chỉ giao hợp lệ. Khi SePay bị tắt, API trả 503 SERVICE_UNAVAILABLE. Không chuyển tiền bằng dữ liệu thử."
           },
           "event": [
             {
@@ -2201,7 +2213,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('idempotency_key', pm.variables.replaceIn('{{$randomUUID}}'));"
+                  "if (pm.variables.get('enable_sepay_fixtures') !== 'yes' || !/^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?\\/api\\/v1$/.test(pm.variables.get('base_url'))) {",
+                  "  console.warn('Chỉ chạy trên API thử nghiệm cô lập tại localhost với enable_sepay_fixtures=yes.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "pm.collectionVariables.unset('sepay_preview_total');",
+                  "pm.collectionVariables.unset('sepay_order_id');"
                 ]
               }
             },
@@ -2210,13 +2227,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('201 pending_payment + pay_vnpay, gán order_id', () => {",
-                  "  pm.response.to.have.status(201);",
-                  "  const data = pm.response.json().data;",
-                  "  pm.expect(data.status).to.eql('pending_payment');",
-                  "  pm.expect(data.next_action).to.eql('pay_vnpay');",
-                  "  pm.collectionVariables.set('order_code', data.code);",
-                  "  pm.collectionVariables.set('order_id', data.id);",
+                  "pm.test('BIDV khả dụng và tổng tiền dương', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.payment_methods).to.include('sepay');",
+                  "  pm.expect(d.can_place_order).to.eql(true);",
+                  "  pm.expect(d.total).to.be.above(0);",
+                  "  pm.collectionVariables.set('sepay_preview_total', d.total);",
                   "});"
                 ]
               }
@@ -2224,66 +2241,157 @@
           ]
         },
         {
-          "name": "POST payments/vnpay/create",
+          "name": "POST orders (BIDV VietQR)",
           "request": {
             "method": "POST",
             "header": [
               { "key": "Accept", "value": "application/json" },
               { "key": "Accept-Language", "value": "vi" },
-              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" },
               { "key": "Content-Type", "value": "application/json" }
             ],
-            "body": { "mode": "raw", "raw": "{\n  \"order_id\": {{order_id}}\n}", "options": { "raw": { "language": "json" } } },
-            "url": "{{base_url}}/payments/vnpay/create"
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address_id\": {{address_id}},\n  \"payment_method\": \"sepay\",\n  \"expected_total\": {{sepay_preview_total}},\n  \"idempotency_key\": \"{{sepay_key}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/orders"
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('enable_sepay_fixtures') !== 'yes' || !/^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?\\/api\\/v1$/.test(pm.variables.get('base_url'))) {",
+                  "  console.warn('Chỉ chạy trên API thử nghiệm cô lập tại localhost với enable_sepay_fixtures=yes.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (!(Number(pm.collectionVariables.get('sepay_preview_total')) > 0)) pm.execution.skipRequest();",
+                  "pm.collectionVariables.unset('sepay_order_id');",
+                  "pm.collectionVariables.set('sepay_key', pm.variables.replaceIn('{{$randomUUID}}'));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 + payment_url, gán payment_url (mở bằng trình duyệt, trả bằng thẻ NCB sandbox)', () => {",
-                  "  pm.response.to.have.status(200);",
-                  "  const data = pm.response.json().data;",
-                  "  pm.expect(data.payment_url).to.include('vnp_SecureHash=');",
-                  "  pm.collectionVariables.set('payment_url', data.payment_url);",
+                  "pm.test('201 Đơn BIDV đang chờ thanh toán', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.payment_method).to.eql('sepay');",
+                  "  pm.expect(d.payment_status).to.eql('pending');",
+                  "  pm.expect(d.status).to.eql('pending_payment');",
+                  "  pm.expect(d.next_action).to.eql('pay_sepay');",
+                  "  pm.expect(d.total).to.eql(Number(pm.collectionVariables.get('sepay_preview_total')));",
+                  "  pm.collectionVariables.set('sepay_order_id', d.id);",
+                  "  pm.collectionVariables.unset('sepay_preview_total');",
                   "});"
                 ]
               }
             }
-          ],
-          "response": [
+          ]
+        },
+        {
+          "name": "POST payments/sepay/create",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Accept-Language", "value": "vi" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": {{sepay_order_id}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/payments/sepay/create",
+            "description": "Trường account chứa VA nhận tiền. qr_content là nội dung VietQR. Yêu cầu lại trong lúc đơn còn hạn và chưa trả tiền sẽ nhận cùng mã tham chiếu. HTTP 200 ở đây chỉ xác nhận đã cấp mã."
+          },
+          "event": [
             {
-              "name": "409 PAYMENT_NOT_ALLOWED",
-              "originalRequest": { "method": "POST", "header": [], "url": "{{base_url}}/payments/vnpay/create" },
-              "status": "Conflict",
-              "code": 409,
-              "_postman_previewlanguage": "json",
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"success\": false,\n  \"message\": \"Không thể thanh toán đơn này lúc này.\",\n  \"code\": \"PAYMENT_NOT_ALLOWED\",\n  \"data\": null,\n  \"errors\": { \"reason\": \"expired\", \"status\": \"pending_payment\" },\n  \"meta\": null\n}"
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('enable_sepay_fixtures') !== 'yes' || !/^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?\\/api\\/v1$/.test(pm.variables.get('base_url'))) {",
+                  "  console.warn('Chỉ chạy trên API thử nghiệm cô lập tại localhost với enable_sepay_fixtures=yes.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (!/^[1-9]\\d*$/.test(String(pm.collectionVariables.get('sepay_order_id')))) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 Thông tin VietQR đúng đơn và còn hạn', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.order_id).to.eql(Number(pm.collectionVariables.get('sepay_order_id')));",
+                  "  pm.expect(d.bank.toUpperCase()).to.eql('BIDV');",
+                  "  pm.expect(d.account).to.be.a('string').and.not.empty;",
+                  "  pm.expect(d.amount).to.be.above(0);",
+                  "  pm.expect(d.reference).to.match(/^GFL\\d{12}$/);",
+                  "  pm.expect(d.qr_content).to.include(d.reference);",
+                  "  pm.expect(d.remaining_seconds).to.be.above(0);",
+                  "  pm.expect(Number.isFinite(Date.parse(d.expires_at))).to.eql(true);",
+                  "});"
+                ]
+              }
             }
           ]
         },
         {
-          "name": "GET orders/{id}/payment-status",
+          "name": "GET orders/{id}/payment-status (BIDV)",
           "request": {
             "method": "GET",
             "header": [
               { "key": "Accept", "value": "application/json" },
               { "key": "Accept-Language", "value": "vi" },
-              { "key": "Authorization", "value": "Bearer {{token}}" }
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
             ],
-            "url": "{{base_url}}/orders/{{order_id}}/payment-status"
+            "url": "{{base_url}}/orders/{{sepay_order_id}}/payment-status",
+            "description": "Đọc trạng thái của chính đơn thử. paid_at có giá trị khi đã thanh toán. mismatched_amount cho biết tổng các khoản chuyển sai số tiền chưa xử lý, hoặc null nếu không có."
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('enable_sepay_fixtures') !== 'yes' || !/^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?\\/api\\/v1$/.test(pm.variables.get('base_url'))) {",
+                  "  console.warn('Chỉ chạy trên API thử nghiệm cô lập tại localhost với enable_sepay_fixtures=yes.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (!/^[1-9]\\d*$/.test(String(pm.collectionVariables.get('sepay_order_id')))) pm.execution.skipRequest();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 + đủ trường', () => {",
+                  "pm.test('200 Trạng thái thanh toán và khoản cần đối chiếu', () => {",
                   "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().data).to.have.all.keys('order_status', 'payment_status', 'paid_at', 'refund_pending');",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d).to.include.keys('order_status', 'payment_status', 'paid_at', 'refund_pending', 'mismatched_amount');",
+                  "  if (d.payment_status === 'paid') pm.expect(d.paid_at).to.be.a('string').and.not.empty;",
                   "});"
                 ]
               }
@@ -2291,26 +2399,47 @@
           ]
         },
         {
-          "name": "POST orders/{id}/cancel (VNPay chờ thanh toán, 8b)",
+          "name": "POST orders/{id}/cancel (tùy chọn, đơn BIDV chưa trả tiền)",
           "request": {
             "method": "POST",
             "header": [
               { "key": "Accept", "value": "application/json" },
               { "key": "Accept-Language", "value": "vi" },
-              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" },
               { "key": "Content-Type", "value": "application/json" }
             ],
-            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Đổi ý, không thanh toán nữa\"\n}", "options": { "raw": { "language": "json" } } },
-            "url": "{{base_url}}/orders/{{order_id}}/cancel",
-            "description": "Chạy sau 'POST orders (VNPay)' (+ create nếu muốn). Khách hủy được đơn pending_payment bất cứ lúc nào; lần thử VNPay pending → failed, hàng giữ được nhả."
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Đổi ý, không thanh toán nữa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/orders/{{sepay_order_id}}/cancel",
+            "description": "Chỉ chạy nếu muốn hủy đơn thử còn ở trạng thái pending_payment. Không hủy khi đang chờ đối soát tiền đã chuyển."
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.variables.get('enable_sepay_fixtures') !== 'yes' || !/^http:\\/\\/(127\\.0\\.0\\.1|localhost)(:\\d+)?\\/api\\/v1$/.test(pm.variables.get('base_url'))) {",
+                  "  console.warn('Chỉ chạy trên API thử nghiệm cô lập tại localhost với enable_sepay_fixtures=yes.');",
+                  "  pm.execution.skipRequest();",
+                  "}",
+                  "if (!/^[1-9]\\d*$/.test(String(pm.collectionVariables.get('sepay_order_id')))) pm.execution.skipRequest();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200, VNPay chờ thanh toán → cancelled + failed, hết nút hủy/trả', () => {",
+                  "pm.test('200 Đã hủy đơn BIDV và ngừng thanh toán', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const data = pm.response.json().data;",
                   "  pm.expect(data.status).to.eql('cancelled');",
@@ -2322,34 +2451,12 @@
               }
             }
           ]
-        },
-        {
-          "name": "GET payments/vnpay/return (không chữ ký → trang 'Không xác thực được')",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{base_url}}/payments/vnpay/return?vnp_ResponseCode=00&vnp_TxnRef={{order_code}}P1"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('200 HTML, chỉ hiển thị, không đổi đơn', () => {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.text()).to.include('Không xác thực được kết quả');",
-                  "});"
-                ]
-              }
-            }
-          ]
         }
       ]
     },
     {
       "name": "Shipper",
-      "description": "Thứ tự: login shipper → WEB lấy CSRF → WEB login staff → assign (cần {{order_id}} của đơn ready_for_delivery) → các request shipper. Token shipper lưu riêng ở {{shipper_token}}, không đè {{token}} của khách.",
+      "description": "Đăng nhập shipper để lưu shipper_token và shipper_id. Dùng WEB GET admin/login lấy CSRF, đăng nhập nhân viên, lấy lại CSRF từ trang quản trị rồi phân công đơn sẵn sàng giao. Xác minh kết quả bằng tài khoản shipper. Sau khi lấy hàng, chọn giao bằng OTP hoặc thử giao thất bại, không chạy cả hai cho cùng một lượt.",
       "item": [
         {
           "name": "POST auth/login (shipper)",
@@ -2394,7 +2501,7 @@
           ]
         },
         {
-          "name": "WEB GET admin/login (lấy CSRF)",
+          "name": "WEB GET admin/login (lấy CSRF trước và sau đăng nhập)",
           "request": {
             "method": "GET",
             "header": [
@@ -2408,7 +2515,7 @@
               }
             ],
             "url": "{{web_url}}/admin/login",
-            "description": "Postman giữ cookie phiên theo domain; lấy `_token` trong form (đã đăng nhập thì bị chuyển về /admin, form đăng xuất cũng có `_token`)."
+            "description": "Bật theo dõi chuyển hướng cho yêu cầu này và giữ cookie. Chạy trước khi đăng nhập, rồi chạy lại sau khi đăng nhập để lấy _token của phiên mới từ biểu mẫu đăng xuất trên trang quản trị."
           },
           "event": [
             {
@@ -2513,7 +2620,7 @@
               ]
             },
             "url": "{{web_url}}/admin/orders/{{order_id}}/assign",
-            "description": "Đơn phải ở ready_for_delivery / redelivery_requested (hoặc assigned_to_shipper để đổi shipper). Web chỉ trả 302 kèm flash, lỗi nằm trong session: xem kết quả bằng HeidiSQL (delivery_assignments, order_status_histories), hoặc dùng `php artisan order:staff {mã} assigned_to_shipper --as=staff01@gofoody.test --shipper=shipper01@gofoody.test` để thấy thông báo lỗi."
+            "description": "Chọn đúng ID đơn sẵn sàng giao, yêu cầu giao lại hoặc đã phân công khi cần đổi shipper. HTTP 302 chỉ thể hiện chuyển hướng. Kiểm tra kết quả bằng GET shipper/orders/{id} trong phiên của shipper vừa được phân công."
           },
           "event": [
             {
@@ -2521,7 +2628,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('302 quay lại trang trước (419 = hết CSRF, chạy lại WEB GET admin/login)', () => {",
+                  "pm.test('302 quay lại trang trước (419 = hết CSRF, lấy lại CSRF từ phiên web)', () => {",
                   "  pm.response.to.have.status(302);",
                   "});"
                 ]
@@ -2563,7 +2670,7 @@
                   "  pm.response.to.have.status(200);",
                   "  const body = pm.response.json();",
                   "  pm.expect(body.meta).to.have.property('total');",
-                  "  if (body.data.length) pm.expect(body.data[0]).to.have.all.keys('id', 'code', 'status', 'status_label', 'receiver_name', 'address', 'distance_km', 'total', 'payment_method', 'cod_amount', 'item_count', 'assigned_at');",
+                  "  if (body.data.length) pm.expect(body.data[0]).to.include.keys('id', 'code', 'status', 'status_label', 'receiver_name', 'address', 'distance_km', 'total', 'payment_method', 'cod_amount', 'cash_collection', 'item_count', 'assigned_at');",
                   "});"
                 ]
               }
@@ -2641,7 +2748,8 @@
                   "  pm.response.to.have.status(200);",
                   "  const data = pm.response.json().data;",
                   "  pm.expect(data.actions).to.have.all.keys('can_pick_up', 'can_start', 'can_verify_otp', 'can_fail');",
-                  "  pm.expect(data.maps_url).to.include('google.com/maps');",
+                  "  pm.expect(data.cash_collection).to.include.keys('state', 'amount', 'collected_at');",
+                  "  if (data.maps_url !== null) pm.expect(data.maps_url).to.include('google.com/maps');",
                   "  pm.expect(pm.response.text()).to.not.include('@gofoody.test');",
                   "});"
                 ]
@@ -2818,7 +2926,7 @@
     },
     {
       "name": "Giao hàng OTP",
-      "description": "Chạy sau thư mục Shipper với {{order_id}} đã pick-up (shipper_received). Thứ tự: start-delivery (shipper) → GET delivery-otp (khách, lưu {{delivery_otp}}) → verify-otp (shipper). {{token}} là token khách chủ đơn. Tạo lại mã tối đa 3 lần/lượt giao, lần 4 → 409 OTP_REGENERATE_LIMIT.",
+      "description": "Sau khi shipper lấy hàng, chạy start-delivery, dùng token khách chủ đơn lấy delivery-otp, rồi dùng shipper_token xác minh OTP. Chỉ thử trên đơn riêng. Đúng OTP sẽ ghi nhận tiền mặt nếu là COD. Đơn trả trước không thu thêm. Khách xác nhận nhận hàng để hoàn thành. Tạo lại OTP tối đa 3 lần mỗi lượt giao.",
       "item": [
         {
           "name": "POST shipper/orders/{id}/start-delivery",
@@ -2855,6 +2963,9 @@
                   "  const d = pm.response.json().data;",
                   "  pm.expect(d.status).to.eql('delivering');",
                   "  pm.expect(d.actions.can_verify_otp).to.eql(true);",
+                  "  const cod = d.payment_method === 'cod';",
+                  "  pm.expect(d.cash_collection.state).to.eql(cod ? 'to_collect' : 'prepaid');",
+                  "  pm.expect(d.cash_collection.amount).to.eql(cod ? d.total : 0);",
                   "});"
                 ]
               }
@@ -2981,7 +3092,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('422 OTP_INVALID + remaining_attempts (lần 5 → 423 OTP_LOCKED)', () => {",
+                  "pm.test('422 OTP_INVALID khi còn lượt thử và chưa bị khóa', () => {",
                   "  pm.response.to.have.status(422);",
                   "  pm.expect(pm.response.json().code).to.eql('OTP_INVALID');",
                   "  pm.expect(pm.response.json().errors).to.have.property('remaining_attempts');",
@@ -3027,7 +3138,12 @@
                 "exec": [
                   "pm.test('200 delivered', () => {",
                   "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().data.status).to.eql('delivered');",
+                  "  const d = pm.response.json().data;",
+                  "  pm.expect(d.status).to.eql('delivered');",
+                  "  const cod = d.payment_method === 'cod';",
+                  "  pm.expect(d.cash_collection.state).to.eql(cod ? 'collected' : 'prepaid');",
+                  "  pm.expect(d.cash_collection.amount).to.eql(cod ? d.total : 0);",
+                  "  if (cod) pm.expect(d.cash_collection.collected_at).to.be.a('string');",
                   "});"
                 ]
               }
@@ -3065,6 +3181,7 @@
                   "  const data = pm.response.json().data;",
                   "  pm.expect(data.status).to.eql('completed');",
                   "  pm.expect(data.actions.can_confirm_received).to.eql(false);",
+                  "  pm.expect(data.payment_status).to.eql('paid');",
                   "});"
                 ]
               }
@@ -3111,11 +3228,11 @@
       ]
     },
     {
-      "name": "B4-B (OTP trên Emulator)",
+      "name": "Tra cứu đơn theo mã trên máy ảo Android",
       "description": "Đăng nhập theo vai trò và GET chỉ đọc để tìm/xác minh id đơn test. Không có POST thay đổi đơn trong thư mục này.",
       "item": [
         {
-          "name": "B4-B Login Customer02",
+          "name": "Login Customer02",
           "request": {
             "method": "POST",
             "header": [
@@ -3123,7 +3240,7 @@
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept-Language", "value": "vi" }
             ],
-            "body": { "mode": "raw", "raw": "{\n  \"login\": \"customer02@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman B4-B customer\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"customer02@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman customer\"\n}" },
             "url": "{{base_url}}/auth/login"
           },
           "event": [
@@ -3148,7 +3265,7 @@
           ]
         },
         {
-          "name": "B4-B Login Shipper01",
+          "name": "Login Shipper01",
           "request": {
             "method": "POST",
             "header": [
@@ -3156,7 +3273,7 @@
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Accept-Language", "value": "vi" }
             ],
-            "body": { "mode": "raw", "raw": "{\n  \"login\": \"shipper01@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman B4-B shipper\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"login\": \"shipper01@gofoody.test\",\n  \"password\": \"{{demo_password}}\",\n  \"device_name\": \"Postman shipper\"\n}" },
             "url": "{{base_url}}/auth/login"
           },
           "event": [
@@ -3182,7 +3299,7 @@
           ]
         },
         {
-          "name": "B4-B GET me (customer02)",
+          "name": "GET me (customer02)",
           "request": {
             "method": "GET",
             "header": [
@@ -3210,7 +3327,7 @@
           ]
         },
         {
-          "name": "B4-B GET me (shipper01)",
+          "name": "GET me (shipper01)",
           "request": {
             "method": "GET",
             "header": [
@@ -3239,7 +3356,7 @@
           ]
         },
         {
-          "name": "B4-B GET shipper/orders (quyền API shipper)",
+          "name": "GET shipper/orders (quyền API shipper)",
           "request": {
             "method": "GET",
             "header": [
@@ -3265,7 +3382,7 @@
           ]
         },
         {
-          "name": "B4-B GET orders?status=processing (tìm id theo mã)",
+          "name": "GET orders?status=processing (tìm id theo mã)",
           "request": {
             "method": "GET",
             "header": [
@@ -3282,11 +3399,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "// Nhóm processing gồm pending_confirmation, confirmed, preparing, ready_for_delivery, assigned_to_shipper (OrderStatus::group).",
-                  "pm.test('Tìm đúng mã b4b_order_code → gán order_id', () => {",
+                  "pm.test('Tìm đúng mã lookup_order_code → gán order_id', () => {",
                   "  pm.response.to.have.status(200);",
-                  "  const code = pm.collectionVariables.get('b4b_order_code');",
-                  "  pm.expect(code, 'chưa điền b4b_order_code').to.match(/^GF\\d+$/);",
-                  "  pm.expect(code, 'không dùng đơn cũ').to.not.eql('GF2610240031');",
+                  "  const code = pm.collectionVariables.get('lookup_order_code');",
+                  "  pm.expect(code, 'chưa điền lookup_order_code').to.match(/^GF\\d+$/);",
                   "  const order = pm.response.json().data.find(o => o.code === code);",
                   "  pm.expect(order, 'không thấy mã trong nhóm processing').to.be.an('object');",
                   "  pm.collectionVariables.set('order_id', order.id);",
@@ -3297,7 +3413,7 @@
           ]
         },
         {
-          "name": "B4-B GET orders/{id} (xác minh mã + trạng thái)",
+          "name": "GET orders/{id} (xác minh mã + trạng thái)",
           "request": {
             "method": "GET",
             "header": [
@@ -3317,7 +3433,7 @@
                   "pm.test('200 + đúng id và mã đơn test', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('order_id')));",
-                  "  pm.expect(data.code).to.eql(pm.collectionVariables.get('b4b_order_code'));",
+                  "  pm.expect(data.code).to.eql(pm.collectionVariables.get('lookup_order_code'));",
                   "});",
                   "pm.test('Trạng thái hiện tại: ' + (data && data.status), () => {});"
                 ]
@@ -3328,7 +3444,7 @@
       ]
     },
     {
-      "name": "Firebase chat (11.1)",
+      "name": "Firebase chat",
       "description": "Custom token cho chat hỗ trợ. Chạy 'POST auth/login' (khách) và 'POST auth/login (shipper)' trước. Không lưu firebase_token vào biến collection. GET /admin/firebase-token dùng phiên web nên không có trong collection.",
       "item": [
         {
